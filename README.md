@@ -1,131 +1,15 @@
-# VpnIconGreen
+# VPN 时信号变绿 / VpnIconGreen
 
-> LSPosed module: Turn status bar WiFi / mobile signal icons **green** when VPN is connected, auto-restore when disconnected.
+> LSPosed 模块：VPN 连接时状态栏 WiFi / 移动信号图标变绿，断开自动恢复。
 >
-> LSPosed 模块：VPN 连接时状态栏 WiFi / 移动信号图标**变绿**，断开自动恢复。
+> LSPosed module: Turn status bar WiFi / mobile signal icons green when VPN is connected, auto-restore when disconnected.
 
----
+## 联系方式 / Contact
 
-## English
-
-### Features
-
-- **VPN ON + WiFi connected** → Only WiFi icon turns green
-- **VPN ON + WiFi disconnected** → Mobile signal icon turns green
-- **VPN OFF** → All icons restore to original color
-- Auto-check every 3 seconds, color updates within 3 seconds of state change
-- Only hooks `com.android.systemui`, zero impact on other apps
-- No background service, no battery drain
-
-### Behavior Matrix
-
-| State | WiFi Icon | Mobile Signal Icon |
-|-------|-----------|-------------------|
-| VPN ON + WiFi connected | 🟢 Green | ⚪ Original |
-| VPN ON + WiFi disconnected | — | 🟢 Green |
-| VPN OFF | ⚪ Original | ⚪ Original |
-
-### Requirements
-
-- Android 8.0+ (API 26+)
-- Rooted device with LSPosed framework (LSPosed / LSPosed_mod / LSPatch etc.)
-- Module scope: **SystemUI** (`com.android.systemui`)
-
-### Installation
-
-1. Download the APK from [Releases](https://github.com/Yuan98724/VpnIconGreen/releases)
-2. Install the APK on your device
-3. Open LSPosed → Modules → Enable **VpnIconGreen**
-4. Set scope to **SystemUI** (`com.android.systemui`)
-5. Restart SystemUI (or reboot your device)
-6. Connect to VPN — status bar icons should turn green
-
-### How It Works
-
-#### Icon Detection
-
-Hooks `View.onAttachedToWindow` to traverse the status bar view tree. Icons are identified by parent container resource IDs:
-
-- **WiFi icon**: parent ID contains `wifi` / `wlan`
-- **Mobile signal icon**: parent ID contains `mobile` / `signal` / `cellular`
-- **Area restriction**: only processes `system_icon_area` / `system_icons` (right-side system icon area), excludes left notification area and the VPN icon itself
-
-#### State Detection
-
-- **VPN state**: `ConnectivityManager.getAllNetworks()` — checks for any network with `TRANSPORT_VPN` transport type
-- **WiFi state**: dual-check for reliability
-  1. `WifiManager.isWifiEnabled()` + `getConnectionInfo().getNetworkId() != -1`
-  2. `ConnectivityManager` with `TRANSPORT_WIFI` + `NET_CAPABILITY_INTERNET`
-
-#### Coloring
-
-- `ImageView.setColorFilter(#4CAF50, SRC_IN)` to tint icons
-- Periodic refresh every 3 seconds
-- Hooks `ImageView.setImageDrawable` as fallback — immediately re-tints when icons update
-
-#### Why Not NetworkCallback?
-
-VPN network `onLost` callbacks are unreliable on some devices/ROMs (especially when VPN apps use persistent VpnService). Real-time polling + periodic check ensures accurate state detection.
-
-### Build
-
-#### Prerequisites
-
-- JDK 17
-- Android SDK (build-tools 34.0.0, platform android-34)
-- Xposed API JAR (compile-time classpath only — **do NOT** bundle into DEX)
-
-#### Build Steps
-
-```bash
-# 1. Compile Java
-javac -source 1.8 -target 1.8 \
-    -classpath "$ANDROID_HOME/platforms/android-34/android.jar:xposed-api.jar" \
-    -d build/classes \
-    app/src/main/java/com/vpnicon/green/MainHook.java
-
-# 2. Convert to DEX
-$ANDROID_HOME/build-tools/34.0.0/d8 \
-    --lib $ANDROID_HOME/platforms/android-34/android.jar \
-    --output build/dex --min-api 26 \
-    build/classes/com/vpnicon/green/*.class
-
-# 3. Package APK
-$ANDROID_HOME/build-tools/34.0.0/aapt2 package \
-    -f -F build/apk/base.apk \
-    -I $ANDROID_HOME/platforms/android-34/android.jar \
-    -M app/src/main/AndroidManifest.xml \
-    -S app/src/main/res -A app/src/main/assets
-
-# 4. Merge DEX + align + sign
-cd build/dex && zip -u ../apk/base.apk classes.dex && cd ../..
-$ANDROID_HOME/build-tools/34.0.0/zipalign -f 4 build/apk/base.apk build/apk/aligned.apk
-$ANDROID_HOME/build-tools/34.0.0/apksigner sign \
-    --ks your.keystore --ks-key-alias your-alias \
-    --out VpnIconGreen.apk build/apk/aligned.apk
-```
-
-> **Important**: The Xposed API JAR is for compile-time classpath only. Bundling it into the DEX will cause class conflicts with LSPosed runtime and the module will fail to load.
-
-### Compatibility
-
-- Tested on HyperOS 4.0 (Android 17) / Redmi K90 Pro Max
-- Other ROMs may have different status bar layout IDs — see "Porting" below
-- 5G/4G text label tinting is not supported (HyperOS renders it via custom drawing, not standard TextView)
-
-### Porting to Other ROMs
-
-If icons don't turn green on your device, the status bar layout IDs may differ. Check LSPosed logs for `收集WiFi` / `收集移动` entries to see the actual parent ID chain, then adjust the matching keywords in `MainHook.java` → `checkAndCollect()`.
-
-### Known Limitations
-
-- Only SystemUI status bar icons are affected (not AOD / lock screen custom themes)
-- Does not support Magisk module mode (LSPosed required)
-- Color is fixed at Material Green 500 (`#4CAF50`)
-
-### License
-
-GPL-3.0
+- **QQ 交流群**：1061703784
+- **QQ**：758757830
+- **QQ Group**: 1061703784
+- **QQ**: 758757830
 
 ---
 
@@ -200,7 +84,37 @@ VPN 网络的 `onLost` 回调在部分设备/ROM 上不可靠（尤其是 VPN �
 
 #### 编译步骤
 
-见上方英文部分的 Build Steps。
+```bash
+# 1. 编译资源
+aapt2 compile -o build/res.zip app/src/main/res/values/strings.xml
+
+# 2. 链接资源+Manifest
+aapt2 link -o build/apk/base.apk \
+    -I $ANDROID_HOME/platforms/android-34/android.jar \
+    --manifest app/src/main/AndroidManifest.xml \
+    -A app/src/main/assets \
+    --min-sdk-version 26 \
+    build/res.zip
+
+# 3. 编译 Java
+javac -source 1.8 -target 1.8 \
+    -classpath "$ANDROID_HOME/platforms/android-34/android.jar:xposed-api.jar" \
+    -d build/classes \
+    app/src/main/java/com/vpnicon/green/MainHook.java
+
+# 4. 转 DEX
+$ANDROID_HOME/build-tools/34.0.0/d8 \
+    --lib $ANDROID_HOME/platforms/android-34/android.jar \
+    --output build/dex --min-api 26 \
+    build/classes/com/vpnicon/green/*.class
+
+# 5. 合并DEX + 对齐 + 签名
+cd build/dex && zip -u ../apk/base.apk classes.dex && cd ../..
+$ANDROID_HOME/build-tools/34.0.0/zipalign -f 4 build/apk/base.apk build/apk/aligned.apk
+$ANDROID_HOME/build-tools/34.0.0/apksigner sign \
+    --ks your.keystore --ks-key-alias your-alias \
+    --out VpnIconGreen.apk build/apk/aligned.apk
+```
 
 > **注意**：Xposed API JAR 仅作编译时 classpath，打进 DEX 会与 LSPosed 运行时类冲突，导致模块加载失败。
 
@@ -221,5 +135,102 @@ VPN 网络的 `onLost` 回调在部分设备/ROM 上不可靠（尤其是 VPN �
 - 颜色固定为 Material Green 500（`#4CAF50`）
 
 ### 许可证
+
+GPL-3.0
+
+---
+
+## English
+
+### Features
+
+- **VPN ON + WiFi connected** → Only WiFi icon turns green
+- **VPN ON + WiFi disconnected** → Mobile signal icon turns green
+- **VPN OFF** → All icons restore to original color
+- Auto-check every 3 seconds, color updates within 3 seconds of state change
+- Only hooks `com.android.systemui`, zero impact on other apps
+- No background service, no battery drain
+
+### Behavior Matrix
+
+| State | WiFi Icon | Mobile Signal Icon |
+|-------|-----------|-------------------|
+| VPN ON + WiFi connected | 🟢 Green | ⚪ Original |
+| VPN ON + WiFi disconnected | — | 🟢 Green |
+| VPN OFF | ⚪ Original | ⚪ Original |
+
+### Requirements
+
+- Android 8.0+ (API 26+)
+- Rooted device with LSPosed framework (LSPosed / LSPosed_mod / LSPatch etc.)
+- Module scope: **SystemUI** (`com.android.systemui`)
+
+### Installation
+
+1. Download the APK from [Releases](https://github.com/Yuan98724/VpnIconGreen/releases)
+2. Install the APK on your device
+3. Open LSPosed → Modules → Enable **VpnIconGreen**
+4. Set scope to **SystemUI** (`com.android.systemui`)
+5. Restart SystemUI (or reboot your device)
+6. Connect to VPN — status bar icons should turn green
+
+### How It Works
+
+#### Icon Detection
+
+Hooks `View.onAttachedToWindow` to traverse the status bar view tree. Icons are identified by parent container resource IDs:
+
+- **WiFi icon**: parent ID contains `wifi` / `wlan`
+- **Mobile signal icon**: parent ID contains `mobile` / `signal` / `cellular`
+- **Area restriction**: only processes `system_icon_area` / `system_icons` (right-side system icon area), excludes left notification area and the VPN icon itself
+
+#### State Detection
+
+- **VPN state**: `ConnectivityManager.getAllNetworks()` — checks for any network with `TRANSPORT_VPN` transport type
+- **WiFi state**: dual-check for reliability
+  1. `WifiManager.isWifiEnabled()` + `getConnectionInfo().getNetworkId() != -1`
+  2. `ConnectivityManager` with `TRANSPORT_WIFI` + `NET_CAPABILITY_INTERNET`
+
+#### Coloring
+
+- `ImageView.setColorFilter(#4CAF50, SRC_IN)` to tint icons
+- Periodic refresh every 3 seconds
+- Hooks `ImageView.setImageDrawable` as fallback — immediately re-tints when icons update
+
+#### Why Not NetworkCallback?
+
+VPN network `onLost` callbacks are unreliable on some devices/ROMs (especially when VPN apps use persistent VpnService). Real-time polling + periodic check ensures accurate state detection.
+
+### Build
+
+#### Prerequisites
+
+- JDK 17
+- Android SDK (build-tools 34.0.0, platform android-34)
+- Xposed API JAR (compile-time classpath only — **do NOT** bundle into DEX)
+
+#### Build Steps
+
+See the Chinese section above for the full command-line build process.
+
+> **Important**: The Xposed API JAR is for compile-time classpath only. Bundling it into the DEX will cause class conflicts with LSPosed runtime and the module will fail to load.
+
+### Compatibility
+
+- Tested on HyperOS 4.0 (Android 17) / Redmi K90 Pro Max
+- Other ROMs may have different status bar layout IDs — see "Porting" below
+- 5G/4G text label tinting is not supported (HyperOS renders it via custom drawing, not standard TextView)
+
+### Porting to Other ROMs
+
+If icons don't turn green on your device, the status bar layout IDs may differ. Check LSPosed logs for `收集WiFi` / `收集移动` entries to see the actual parent ID chain, then adjust the matching keywords in `MainHook.java` → `checkAndCollect()`.
+
+### Known Limitations
+
+- Only SystemUI status bar icons are affected (not AOD / lock screen custom themes)
+- Does not support Magisk module mode (LSPosed required)
+- Color is fixed at Material Green 500 (`#4CAF50`)
+
+### License
 
 GPL-3.0
