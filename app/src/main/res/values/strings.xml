@@ -1,4 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VPN 时信号变绿</string>
+    <string name="app_name">VPN Signal Tint</string>
+    <string name="description">Tint status bar Wi-Fi, mobile signal and network labels while a VPN is connected.</string>
+    <string name="restore">Reset</string>
+    <string name="reset_title">Restore defaults?</string>
+    <string name="reset_body">Both themes will return to classic green and all three tints will be enabled.</string>
+    <string name="preview">Status bar preview</string>
+    <string name="connected">VPN on</string>
+    <string name="disconnected">VPN off</string>
+    <string name="wifi">Wi-Fi signal</string>
+    <string name="mobile">Mobile signal</string>
+    <string name="type">4G / 5G label</string>
+    <string name="sim">Both SIM indicators change together</string>
+    <string name="via_mobile">Cellular</string>
+    <string name="day">Light theme</string>
+    <string name="night">Dark theme</string>
+    <string name="tint">Tint color</string>
+    <string name="targets">Apply tint to</string>
+    <string name="custom">Custom color</string>
+    <string name="hex_hint">Enter six hex digits, e.g. #4CAF50</string>
+    <string name="apply">Apply</string>
+    <string name="guide">Setup guide</string>
+    <string name="guide_tip">Select System UI in LSPosed</string>
+    <string name="help">1. Disable v1.0 in LSPosed if installed.\n\n2. Enable VPN Signal Tint for System UI (com.android.systemui) only.\n\n3. Reboot and connect a VPN. Color settings save automatically.\n\nThe switch in the preview only simulates a connection. Colors follow the system theme. Some ROMs draw labels and bars together and cannot tint them independently.</string>
+    <string name="confirm">Got it</string>
 </resources>

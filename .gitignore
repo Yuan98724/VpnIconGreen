@@ -19,3 +19,8 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+*.p12
+*.pass
+*.pem
+.env

@@ -1,0 +1,49 @@
+package io.github.yuan98724.vpnicongreen;
+
+import android.app.Application;
+import android.app.Instrumentation;
+import android.os.Looper;
+import android.view.View;
+import de.robv.android.xposed.IXposedHookLoadPackage;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+
+public final class MainHook implements IXposedHookLoadPackage {
+    private static final String SYSTEM_UI = "com.android.systemui";
+    private final IconTracker icons = new IconTracker();
+    private boolean started;
+
+    @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam pkg) {
+        if (!SYSTEM_UI.equals(pkg.packageName) || !SYSTEM_UI.equals(pkg.processName)) return;
+        try {
+            XposedHelpers.findAndHookMethod(Instrumentation.class, "callApplicationOnCreate",
+                    Application.class, new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    Application app = (Application) param.args[0];
+                    if (started || !SYSTEM_UI.equals(app.getPackageName())) return;
+                    started = true;
+                    try {
+                        new Monitor(app, icons).start();
+                        XposedBridge.log("VpnIconGreen 2.0: SystemUI ready");
+                    } catch (Throwable failure) {
+                        XposedBridge.log("VpnIconGreen: startup failed " + failure.getClass().getSimpleName());
+                    }
+                }
+            });
+            XposedHelpers.findAndHookMethod(View.class, "onAttachedToWindow", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (Looper.myLooper() != Looper.getMainLooper()) return;
+                    try {
+                        icons.attach((View) param.thisObject);
+                    } catch (Throwable ignored) {
+                        // Skip unfamiliar ROM views without affecting SystemUI.
+                    }
+                }
+            });
+        } catch (Throwable failure) {
+            XposedBridge.log("VpnIconGreen: hooks unavailable " + failure.getClass().getSimpleName());
+        }
+    }
+}

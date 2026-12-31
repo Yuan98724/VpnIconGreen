@@ -1,0 +1,11 @@
+// Keep the original javac / aapt2 build usable without an IDE or plugin repository.
+plugins { id 'base' }
+['assembleDebug': 'debug', 'assembleRelease': 'release',
+ 'testDebugUnitTest': 'test', 'assembleDeviceTest': 'device'].each { taskName, command ->
+    tasks.register(taskName, Exec) {
+        group = command == 'test' || command == 'device' ? 'verification' : 'build'
+        commandLine 'bash', 'tools/build.sh', command
+    }
+}
+assemble.dependsOn assembleDebug
+check.dependsOn testDebugUnitTest

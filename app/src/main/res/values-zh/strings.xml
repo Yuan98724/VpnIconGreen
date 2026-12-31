@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VPN 信号着色</string>
+    <string name="description">VPN 连接时为状态栏 Wi-Fi、移动信号及网络制式着色，断开自动恢复。</string>
+    <string name="restore">重置</string>
+    <string name="reset_title">恢复默认设置？</string>
+    <string name="reset_body">浅色和深色模式都将恢复为经典绿，三个着色开关将全部开启。</string>
+    <string name="preview">状态栏预览</string>
+    <string name="connected">模拟 VPN 连接</string>
+    <string name="disconnected">模拟 VPN 断开</string>
+    <string name="wifi">Wi-Fi 信号</string>
+    <string name="mobile">移动信号</string>
+    <string name="type">4G / 5G 标识</string>
+    <string name="sim">双卡时两组信号一起变色</string>
+    <string name="via_mobile">移动数据</string>
+    <string name="day">浅色模式</string>
+    <string name="night">深色模式</string>
+    <string name="tint">连接颜色</string>
+    <string name="targets">着色范围</string>
+    <string name="custom">自定义颜色</string>
+    <string name="hex_hint">输入六位十六进制色值，例如 #4CAF50</string>
+    <string name="apply">应用</string>
+    <string name="guide">如何启用模块</string>
+    <string name="guide_tip">在 LSPosed 中勾选系统界面</string>
+    <string name="help">1. 如果装过 1.0，先在 LSPosed 中停用旧模块。\n\n2. 启用「VPN 信号着色」，作用域只勾选系统界面（com.android.systemui）。\n\n3. 重启手机，连接 VPN，观察状态栏。之后选色会自动保存。\n\n这里的预览开关只模拟连接状态。深浅色跟随系统主题。部分系统把制式文字和图标画在一起，可能无法单独着色。</string>
+    <string name="confirm">知道了</string>
+</resources>

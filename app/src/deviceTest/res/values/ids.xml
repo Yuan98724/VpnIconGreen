@@ -1,0 +1,12 @@
+<resources>
+    <item type="id" name="system_icons"/>
+    <item type="id" name="wifi_signal"/>
+    <item type="id" name="mobile_signal"/>
+    <item type="id" name="mobile_signal_2"/>
+    <item type="id" name="mobile_type"/>
+    <item type="id" name="mobile_in"/>
+    <item type="id" name="vpn"/>
+    <item type="id" name="notification_icon_area"/>
+    <item type="id" name="network_type"/>
+    <item type="id" name="wifi_icon"/>
+</resources>

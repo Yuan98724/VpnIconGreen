@@ -1,31 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.vpnicon.green">
-
-    <application
-        android:allowBackup="false"
-        android:label="@string/app_name"
-        android:icon="@android:drawable/ic_menu_view"
-        android:theme="@android:style/Theme.DeviceDefault">
-
-        <!-- Xposed 模块声明 -->
-        <meta-data
-            android:name="xposedmodule"
-            android:value="true" />
-
-        <meta-data
-            android:name="xposeddescription"
-            android:value="VPN connected: WiFi/mobile signal icons turn green; auto-restore when disconnected. / VPN连接时状态栏WiFi和移动信号图标变绿，断开自动恢复" />
-
-        <meta-data
-            android:name="xposedminversion"
-            android:value="82" />
-
-        <!-- 作用域：SystemUI -->
-        <meta-data
-            android:name="xposedscope"
-            android:value="com.android.systemui" />
-
+    package="io.github.yuan98724.vpnicongreen" android:versionCode="200" android:versionName="2.0">
+    <application android:allowBackup="false" android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme"
+        android:supportsRtl="true" android:enableOnBackInvokedCallback="true">
+        <activity android:name=".SettingsActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS"/>
+            </intent-filter>
+        </activity>
+        <provider android:name=".SettingsProvider" android:exported="true"
+            android:authorities="io.github.yuan98724.vpnicongreen.settings"
+            android:permission="android.permission.STATUS_BAR" android:directBootAware="true"/>
+        <meta-data android:name="xposedmodule" android:value="true"/>
+        <meta-data android:name="xposeddescription" android:value="@string/description"/>
+        <meta-data android:name="xposedminversion" android:value="82"/>
+        <meta-data android:name="xposedscope" android:resource="@array/scope"/>
     </application>
-
 </manifest>
