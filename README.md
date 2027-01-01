@@ -4,6 +4,15 @@
 >
 > LSPosed module: Turn status bar WiFi / mobile signal icons green when VPN is connected, auto-restore when disconnected.
 
+## [2.1 预发布版](https://github.com/Yuan98724/VpnIconGreen/releases/tag/v2.1-os4.5) 致谢 / Credits
+
+感谢米客和西米露的作者与贡献者！
+
+- 双卡信号采用上排圆角柱、下排方点的设计。这一设计和双排网速的排版借鉴了[米客（Pengeek）](https://github.com/MonwF/customiuizer)。
+- 双排网速的布局选项、电池位置调整和控制中心下拉时的状态栏适配参考了[西米露（HyperCeiler）](https://github.com/ReChronoRain/HyperCeiler)。
+
+[Pengeek](https://github.com/MonwF/customiuizer) inspired the stacked dual-SIM icon and two-line network speed display. We also drew on [HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) for network speed settings, battery positioning and status bar behavior when opening Control Center.
+
 ## 联系方式 / Contact
 
 - **QQ 交流群**：1061703784
