@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">VPN Signal Tint</string>
-    <string name="description">Tint status bar Wi-Fi, mobile signal and network labels while a VPN is connected.</string>
+    <string name="description">Stacked signal and traffic rates, clock formats, icon positions and VPN colors.</string>
     <string name="restore">Reset</string>
     <string name="reset_title">Restore defaults?</string>
-    <string name="reset_body">Both themes will return to classic green and all three tints will be enabled.</string>
-    <string name="preview">Status bar preview</string>
+    <string name="reset_body">Reset positions, clock format and tints. Restore stacked signal and speed.</string>
+    <string name="preview">Preview</string>
     <string name="connected">VPN on</string>
     <string name="disconnected">VPN off</string>
-    <string name="wifi">Wi-Fi signal</string>
+    <string name="wifi">Wi-Fi and generation</string>
     <string name="mobile">Mobile signal</string>
-    <string name="type">4G / 5G label</string>
-    <string name="sim">Both SIM indicators change together</string>
+    <string name="type">4G / 5G / 5G-A label</string>
+    <string name="sim">Applies to visible indicators</string>
     <string name="via_mobile">Cellular</string>
     <string name="day">Light theme</string>
     <string name="night">Dark theme</string>
@@ -21,7 +21,92 @@
     <string name="hex_hint">Enter six hex digits, e.g. #4CAF50</string>
     <string name="apply">Apply</string>
     <string name="guide">Setup guide</string>
-    <string name="guide_tip">Select System UI in LSPosed</string>
-    <string name="help">1. Disable v1.0 in LSPosed if installed.\n\n2. Enable VPN Signal Tint for System UI (com.android.systemui) only.\n\n3. Reboot and connect a VPN. Color settings save automatically.\n\nThe switch in the preview only simulates a connection. Colors follow the system theme. Some ROMs draw labels and bars together and cannot tint them independently.</string>
+    <string name="guide_tip">Disable competing status bar tweaks first</string>
+    <string name="help">1. Disable SimStack, v1 and overlapping HyperCeiler tweaks.\n\n2. Open this app, then enable VPN Signal Tint for System UI only in LSPosed and reboot.\n\n3. Settings save automatically. Preview controls do not change your network. Moving an icon does not move its touch target.\n\n4. Unsupported labels, tight layouts and single SIMs may retain the original appearance.</string>
     <string name="confirm">Got it</string>
+    <string name="layout">Layout</string>
+    <string name="colors">VPN tint</string>
+    <string name="places">Icons</string>
+    <string name="stack">Stack SIM signals</string>
+    <string name="stack_help">Keep the native signal artwork</string>
+    <string name="order_sim">Swap SIM rows</string>
+    <string name="speed">Two-line speed</string>
+    <string name="speed_help">Device totals, updated every second</string>
+    <string name="order_speed">Download first</string>
+    <string name="up_first">Upload first</string>
+    <string name="clock">Custom clock</string>
+    <string name="format">Time format</string>
+    <string name="format_help">Try HH:mm:ss or EEE HH:mm</string>
+    <string name="bad_time">Invalid or too long. Check the pattern.</string>
+    <string name="both">Tint both networks</string>
+    <string name="both_help">Off tints only the active network</string>
+    <string name="sim_group">SIM signals</string>
+    <string name="clock_group">Clock</string>
+    <string name="positions_help">Choose a side for each icon. Detected slots appear below. Crowded layouts keep their original positions.</string>
+    <string name="format_now">Preview now</string>
+    <string name="auto">Auto</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="icon_clear">Reset positions</string>
+    <string name="slot_found">Detected</string>
+    <string name="swap">Swap rows</string>
+    <string name="sample_tap">Tap to switch sample network</string>
+    <string name="access">Module access</string>
+    <string name="waiting">Waiting for System UI</string>
+    <string name="seen">System icons detected</string>
+    <string name="reset_positions">Restore all default positions?</string>
+    <string name="data">Cellular</string>
+    <string-array name="slot_names">
+        <item>clock|Clock</item>
+        <item>network_speed|Network speed</item>
+        <item>mobile|Mobile signal</item>
+        <item>wifi|Wi-Fi</item>
+        <item>battery|Battery</item>
+        <item>vpn|VPN key</item>
+        <item>notifications|Notifications</item>
+        <item>bluetooth|Bluetooth</item>
+        <item>alarm_clock|Alarm clock</item>
+        <item>volume|Sound</item>
+        <item>zen|Do not disturb</item>
+        <item>headset|Headset</item>
+        <item>wireless_headset|Wireless headset</item>
+        <item>bluetooth_handsfree_battery|Bluetooth handsfree battery</item>
+        <item>location|Location</item>
+        <item>hotspot|Hotspot</item>
+        <item>nfc|NFC</item>
+        <item>airplane|Airplane</item>
+        <item>hd|HD calling</item>
+        <item>no_sim|No sim</item>
+        <item>slave_wifi|Slave wifi</item>
+        <item>cast|Cast</item>
+        <item>rotate|Rotate</item>
+        <item>data_saver|Data saver</item>
+        <item>ethernet|Ethernet</item>
+        <item>speakerphone|Speakerphone</item>
+        <item>car|Car</item>
+        <item>managed_profile|Managed profile</item>
+        <item>tty|Tty</item>
+        <item>phone|Phone</item>
+        <item>pad|Pad</item>
+        <item>pc|Pc</item>
+        <item>tv|Tv</item>
+        <item>sound_box|Sound box</item>
+        <item>mute|Mute</item>
+    </string-array>
+    <string name="diagnostic">View compatibility details</string>
+    <string name="widgets">Signal resource names</string>
+    <string name="export_log">Export logs</string>
+    <string name="range_note">Saved to Downloads. Includes device, OS, settings, icon names and selected module events, including VPN transitions. Excludes IP addresses, notifications and other apps’ logs.</string>
+    <string name="export_done">Log saved</string>
+    <string name="export_failed">Could not save the log. Check available storage and try again.</string>
+    <string name="save_file">Save file</string>
+    <string name="clear_history">Clear history</string>
+    <string name="clear_question">Clear stored events? Previously exported files will remain.</string>
+    <string name="cleared">Local history cleared</string>
+    <string name="saving">Saving…</string>
+    <string name="all_events">All retained events</string>
+    <string name="last_ten">Last 10 minutes</string>
+    <string name="last_hour">Last hour</string>
+    <string name="legacy_note">Choose Downloads. The log contains device info, settings, icon names and VPN events.</string>
+    <string name="clear_error">Unable to clear events</string>
 </resources>

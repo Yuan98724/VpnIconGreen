@@ -28,7 +28,7 @@ final class Rules {
     // A zero result leaves Android's own rendering in control.
     int tint(int icon, int route, boolean night) {
         if ((enabled & icon) == 0) return 0;
-        if (route == WIFI ? icon != WIFI : route != MOBILE || icon == WIFI) return 0;
+        if (route != VPN && (route == WIFI ? icon != WIFI : route != MOBILE || icon == WIFI)) return 0;
         return night ? dark : light;
     }
 
@@ -62,8 +62,14 @@ final class Rules {
                 || ancestors.contains("shade_header")) return 0;
         if (!(ancestors.contains("system_icon_area") || ancestors.contains("system_icons")
                 || ancestors.contains("statusicons") || ancestors.contains("status_icons")
-                || ancestors.contains("signal_cluster"))) return 0;
+                || ancestors.contains("signal_cluster") || ancestors.contains("statusiconcontainer")
+                || ancestors.contains("status_bar_contents"))) return 0;
         switch (name) {
+            case "wifi_standard_num": case "wifi_standard_number": case "wifi_sign":
+            case "wifi_standard_image": case "wifi_standard_textview": case "wifi_standard_label":
+            case "wifi_standard": case "wifi_standard_icon": case "wifi_standard_text":
+            case "wifi_generation": case "wifi_number": case "wifi_type": case "wifi_standard_view":
+            case "wifi_version": case "wifi_type_icon": case "wifi_badge": case "wifi_signal_standard":
             case "wifi": case "wifi_signal": case "wifi_icon": case "wifi_signal_icon":
             case "wlan_signal": case "wlan_icon": case "wifi_strength":
                 return WIFI;
@@ -73,6 +79,10 @@ final class Rules {
             case "phone_signal": case "signal_icon": case "mobile_signal_single":
             case "mobile_signal_dual": case "mobile_signal_dual_1": case "mobile_signal_dual_2":
                 return MOBILE;
+            case "mobile_special_5ga": case "mobile_special_5g_a": case "mobile_type_5g":
+            case "mobile_5g_plus": case "mobile_network_type_icon": case "mobile_type_plus":
+            case "mobile_special_5g": case "mobile_5g": case "mobile_5ga": case "mobile_5g_a":
+            case "mobile_network_type_single": case "mobile_type_single_text":
             case "mobile_type": case "mobile_type_icon": case "mobile_type_text":
             case "mobile_type_single": case "mobile_type_left": case "mobile_type_right":
             case "mobile_type_1": case "mobile_type_2": case "network_type":

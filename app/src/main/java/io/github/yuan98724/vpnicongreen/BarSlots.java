@@ -1,0 +1,186 @@
+package io.github.yuan98724.vpnicongreen;
+
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.TreeSet;
+import static io.github.yuan98724.vpnicongreen.IconTracker.id;
+
+/** Read the display slots without changing IconManager's child indexes or subscription bindings. */
+final class BarSlots {
+    static final class Item {
+        final View view;
+        final String key;
+        final View signal;
+        final ArrayList<View> badges = new ArrayList<>();
+        boolean hasServiceMarker;
+        int x, y, w, h;
+        float alpha;
+        boolean showing;
+
+        Item(View v, String key) {
+            view = v;
+            this.key = key;
+            signal = key.equals("mobile") ? leaf(v, Rules.MOBILE) : null;
+            if (signal != null) collectBadges(v);
+        }
+
+        // Some OS4 builds draw a second "A" or "+" as a separate badge.
+        private void collectBadges(View v) {
+            if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0) return;
+            if (v instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) v;
+                for (int i = 0; i < group.getChildCount(); i++) collectBadges(group.getChildAt(i));
+                return;
+            }
+            if (v instanceof ImageView && ((ImageView) v).getDrawable() == null) return;
+            if (v instanceof TextView && ((TextView) v).length() == 0) return;
+            String name = id(v);
+            if (Rules.icon(name, "system_icons") == Rules.TYPE && v.getWidth() > 0 && v.getHeight() > 0)
+                badges.add(v);
+            if (name.equals("mobile_satellite") || name.equals("mobile_roaming")
+                    || name.equals("mobile_small_roam") || name.equals("mobile_volte_no_service"))
+                hasServiceMarker = true;
+        }
+
+        int subscription() {
+            try { return view.getClass().getField("subId").getInt(view); }
+            catch (Exception unavailable) { return -1; }
+        }
+
+        boolean locate(ViewGroup host, int[] origin, int[] pos) {
+            view.getLocationInWindow(pos);
+            int l = pos[0] - origin[0], t = pos[1] - origin[1];
+            View p = view;
+            float opacity = 1;
+            while (p != host) {
+                if (p.getVisibility() != View.VISIBLE || p.getScaleX() < .01f
+                        || !(p.getParent() instanceof View)) { opacity = 0; break; }
+                opacity *= p.getAlpha();
+                p = (View) p.getParent();
+            }
+            int width = view.getWidth(), height = view.getHeight();
+            boolean visible = opacity > .02f && width > 1 && height > 0
+                    && l < host.getWidth() && l + width > 0 && t < host.getHeight() && t + height > 0;
+            boolean changed = visible != showing || l != x || t != y || width != w || height != h || opacity != alpha;
+            x = l; y = t; w = width; h = height; alpha = opacity; showing = visible;
+            return changed;
+        }
+    }
+
+    final ArrayList<Item> items = new ArrayList<>();
+    final TreeSet<String> names = new TreeSet<>();
+    final TreeSet<String> parts = new TreeSet<>();
+    private int notifications;
+
+    private void collectParts(View v) {
+        String name = id(v);
+        if (BarOptions.validSlot(name) && parts.size() < 90) parts.add(name);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectParts(g.getChildAt(i));
+        }
+    }
+
+    private static View leaf(View v, int kind) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = leaf(group.getChildAt(i), kind);
+                if (found != null) return found;
+            }
+            return null;
+        }
+        if (Rules.icon(id(v), "system_icons") != kind) return null;
+        if (v instanceof ImageView && ((ImageView) v).getDrawable() == null) return null;
+        if (v instanceof TextView && ((TextView) v).length() == 0) return null;
+        return v;
+    }
+
+    static String canonical(String slot) {
+        if (slot == null) return "";
+        String key = slot.toLowerCase(Locale.ROOT).replace('-', '_');
+        if (key.equals("demo_wifi") || key.equals("wlan") || key.equals("wifi_combo")) return "wifi";
+        if (key.equals("demo_mobile") || key.equals("mobile_combo") || key.equals("cellular")) return "mobile";
+        if (key.equals("speed") || key.equals("netspeed") || key.equals("network_speed_view")) return "network_speed";
+        if (key.equals("alarm")) return "alarm_clock";
+        if (key.equals("battery_view") || key.equals("battery_meter_view")) return "battery";
+        return BarOptions.validSlot(key) ? key : "";
+    }
+
+    private static String slot(View v) {
+        try {
+            Object key = v.getClass().getMethod("getSlot").invoke(v);
+            if (key instanceof String) return canonical((String) key);
+        } catch (Exception absent) { /* Older SystemUI views only expose the resource ID. */ }
+        return "";
+    }
+
+    private void add(View v, String key) {
+        if (!BarOptions.validSlot(key)) return;
+        items.add(new Item(v, key));
+        names.add(key);
+        if (key.equals("mobile") || key.equals("wifi")) collectParts(v);
+    }
+
+    void inspect(ViewGroup host) {
+        items.clear(); names.clear(); parts.clear(); notifications = 0;
+        for (int i = 0; i < host.getChildCount(); i++) walk(host.getChildAt(i), false, false, 0);
+    }
+
+    private void walk(View v, boolean tray, boolean notices, int depth) {
+        if (depth > 18) return;
+        String name = id(v);
+        String cls = v.getClass().getSimpleName();
+        if (name.contains("privacy") || name.contains("cutout") || name.contains("ongoing_call")
+                || name.contains("island") || name.contains("heads_up") || name.contains("lights_out")
+                || name.contains("keyguard") || name.contains("control_center") || name.equals("dot")) return;
+        if (notices && (v instanceof ImageView || cls.contains("StatusBarIconView"))) {
+            add(v, "notification_" + (++notifications));
+            return;
+        }
+        boolean iconHost = name.equals("statusicons") || name.equals("status_icons")
+                || name.equals("status_icons_container") || name.equals("status_bar_icons")
+                || cls.endsWith("StatusIconContainer");
+        boolean notificationHost = notices || name.equals("notification_icon_area_inner") || name.equals("notificationicons") || name.equals("notification_icons")
+                || name.equals("notification_icon_area") || cls.contains("NotificationIconContainer");
+        if (!notificationHost && !iconHost) {
+            String key = "";
+            if ((name.equals("clock") || name.equals("status_bar_clock") || cls.equals("MiuiClock"))
+                    && v instanceof TextView) key = "clock";
+            else if (cls.contains("BatteryMeterView") || name.equals("battery")) key = "battery";
+            else if (cls.contains("NetworkSpeedView") || name.equals("network_speed")) key = "network_speed";
+            else if (cls.contains("StatusBarMobileView") || name.equals("mobile_combo")
+                    || name.equals("mobile_group")) key = "mobile";
+            else if (cls.contains("StatusBarWifiView") || name.equals("wifi_combo")
+                    || name.equals("wifi_group")) key = "wifi";
+            else if (name.equals("battery_percent") || name.equals("battery_percentage")) key = "battery";
+            else if (tray || cls.contains("StatusBarIconView")) {
+                key = slot(v);
+                if (key.isEmpty() && (v instanceof ImageView || v instanceof TextView)) {
+                    key = canonical(name);
+                    if (name.equals("mobile_signal")) key = "mobile";
+                    if (name.equals("wifi_signal")) key = "wifi";
+                }
+            }
+            if (key.isEmpty() && tray && !name.isEmpty() && v instanceof ViewGroup
+                    && !name.contains("container") && !name.contains("group")
+                    && !name.contains("system_icon") && !name.equals("status_bar_contents"))
+                key = canonical(name);
+            if (!key.isEmpty()) {
+                if (!key.contains("privacy") && !key.equals("camera") && !key.equals("microphone"))
+                    add(v, key);
+                return;
+            }
+        }
+        if (!(v instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) v;
+        boolean icons = iconHost || name.equals("system_icons") || name.equals("system_icon_area");
+        for (int i = 0; i < group.getChildCount(); i++)
+            walk(group.getChildAt(i), icons, notificationHost, depth + 1);
+    }
+}

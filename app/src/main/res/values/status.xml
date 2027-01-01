@@ -1,0 +1,17 @@
+<resources>
+    <item type="id" name="status_bar_contents"/>
+    <item type="id" name="system_icons"/>
+    <item type="id" name="wifi_signal"/>
+    <item type="id" name="wifi_standard"/>
+    <item type="id" name="wifi_combo"/>
+    <item type="id" name="mobile_combo"/>
+    <item type="id" name="mobile_type_single"/>
+    <item type="id" name="mobile_signal"/>
+    <item type="id" name="mobile_special_5g"/>
+    <item type="id" name="battery"/>
+    <item type="id" name="clock"/>
+    <item type="id" name="vpn"/>
+    <item type="id" name="bluetooth"/>
+    <item type="id" name="notification_icons"/>
+    <item type="id" name="network_speed"/>
+</resources>

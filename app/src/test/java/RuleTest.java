@@ -54,6 +54,60 @@ public final class RuleTest {
             eq(0, icon(id, "mobile_group system_icons"));
         for (String parent : new String[]{"qs_panel system_icons", "vpn system_icons", "notification_icon_area system_icons", "root"})
             eq(0, icon("wifi_icon", parent));
+        for (int flags = 0; flags <= ALL; flags++) {
+            for (int target : new int[]{WIFI,MOBILE,TYPE}) {
+                Rules r = new Rules(0xff124578, 0xff781234, flags);
+                eq((target & flags) == 0 ? 0 : r.light, r.tint(target, VPN, false));
+                eq((target & flags) == 0 ? 0 : r.dark, r.tint(target, VPN, true));
+            }
+        }
+        for (String s : new String[]{"mobile_type_single","mobile_special_5g","mobile_5ga","mobile_type_plus"})
+            eq(TYPE, icon(s, "mobile_signal_container miuistatusiconcontainer"));
+        for (String s : new String[]{"wifi_standard","wifi_standard_num","wifi_version","wifi_standard_icon"})
+            eq(WIFI, icon(s, "wifi_group status_bar_contents"));
+        for (String s : new String[]{"HH:mm:ss","E HH:mm","M月d日 HH:mm","a h:mm","HH '时' mm"})
+            eq(true, BarOptions.validFormat(s));
+        for (String s : new String[]{"", "xxx?", "invalid!", "HH:mm '", "HH:mm\nss", " "})
+            eq(false, BarOptions.validFormat(s));
+        BarOptions o = BarOptions.DEFAULT;
+        eq(true, o.has(BarOptions.BOTH));
+        eq(true, o.has(BarOptions.SPEED));
+        eq(true, o.has(BarOptions.STACK));
+        eq(1000L, o.cadence());
+        eq(0L, BarOptions.SAFE.cadence());
+        eq(60000L, BarOptions.SAFE.clock("HH:mm").cadence());
+        eq(1000L, BarOptions.SAFE.clock("HH:mm:ss").cadence());
+        for (int flag = 1; flag <= 32; flag *= 2) {
+            eq(true, o.toggle(flag, true).has(flag));
+            eq(false, o.toggle(flag, false).has(flag));
+        }
+        o = o.pin("notifications",2).pin("notification_1",1).pin("wifi",1).pin("clock",2);
+        eq(1, o.side("notification_1"));
+        eq(2, o.side("notification_2"));
+        eq(2, o.pin("notification_1", 0).side("notification_1"));
+        eq(0, o.pin("wifi",0).side("wifi"));
+        eq(1, new BarOptions(o.flags,o.format,o.encode()).side("wifi"));
+        eq(2, new BarOptions(o.flags,o.format,o.encode()).side("clock"));
+        eq(0, o.pin("a,b",1).side("a,b"));
+        eq(0, new BarOptions(255,"bad!", "9wifi,1invalid-name,2,").sides.size());
+        eq("HH:mm", new BarOptions(0,"invalid!",null).format);
+        BarOptions.Rate rate = new BarOptions.Rate();
+        rate.sample(1000,0,100);
+        eq("↑ —", rate.up);
+        rate.sample(1512,1048576,600);
+        eq("↑ 1.0 K/s", rate.up);
+        eq("↓ 2.0 M/s", rate.down);
+        rate.sample(1512,1048576,2600);
+        eq("↑ 0 B/s", rate.up);
+        rate.sample(1512,1,3600);
+        eq("↓ —", rate.down);
+        rate.sample(-1,-1,4600);
+        eq("↑ —", rate.up);
+        rate.sample(2,1,5600);
+        eq("↓ —", rate.down);
+        rate.sample(1026,2049,7600);
+        eq("↑ 512 B/s", rate.up);
+        eq("↓ 1.0 K/s", rate.down);
         System.out.println("PASS " + count + " rule checks");
     }
 }

@@ -5,85 +5,167 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.ColorFilter;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-/** Two example status bar ends, independent of the phone's real connection. */
-final class Preview extends View {
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path fan = new Path();
-    private final int via;
-    private int ink;
-    private boolean night, connected;
-    private Rules rules = Rules.DEFAULTS;
-
-    Preview(Context c, int via) {
-        super(c);
-        this.via = via;
-        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-    }
-
-    void show(Rules rules, boolean night, boolean connected, int ink) {
-        this.rules = rules;
-        this.night = night;
-        this.connected = connected;
-        this.ink = ink;
-        invalidate();
-    }
-
-    private int color(int kind) {
-        int tint = rules.tint(kind, connected ? via : 0, night);
-        return tint == 0 ? ink : tint;
-    }
-
-    @Override protected void onDraw(Canvas c) {
-        super.onDraw(c);
-        float scale = Math.min(getWidth() / 142f, getHeight() / 32f);
-        c.translate(getWidth() - 142 * scale, (getHeight() - 32 * scale) / 2);
-        c.scale(scale, scale);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(ink);
-        // Battery
-        c.drawRoundRect(116, 6, 136, 26, 5, 5, p);
-        c.drawRoundRect(137, 13, 139, 19, 1, 1, p);
-        p.setColor(night ? 0xff192521 : 0xffe6f1eb);
-        p.setTextSize(11.5f);
-        p.setTextAlign(Paint.Align.CENTER);
-        c.drawText("82", 126, 20, p);
-        if (via == Rules.WIFI) {
-            p.setColor(color(Rules.WIFI));
-            fan.rewind();
-            fan.moveTo(94, 27);
-            fan.arcTo(70, 3, 118, 51, 229, 82, false);
-            fan.close();
-            c.drawPath(fan, p);
-            bars(c, 52, 4);
-        } else {
-            p.setTextAlign(Paint.Align.RIGHT);
-            p.setTextSize(15);
-            p.setColor(color(Rules.TYPE));
-            c.drawText("5G", 47, 21, p);
-            bars(c, 53, 4);
-            bars(c, 84, 3);
+/** A miniature SystemUI hierarchy using the same renderer, slot parser and tint code. */
+final class Preview extends FrameLayout {
+    private final IconTracker tracker = new IconTracker();
+    private final TextView clock, network, generation;
+    private final LinearLayout tray, wifi;
+    private final ImageView vpn;
+    private final Glyph key = new Glyph(0), bars1 = new Glyph(1), bars2 = new Glyph(2),
+            fan = new Glyph(3), battery = new Glyph(4);
+    private BarOptions options = BarOptions.DEFAULT;
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            tracker.tick("↑ 26 K/s", "↓ 1.8 M/s");
+            if (options.has(BarOptions.CLOCK) && isAttachedToWindow())
+                postDelayed(this, 1000 - System.currentTimeMillis() % 1000);
         }
-        // The OS VPN key always retains its original tint.
-        if (connected) {
+    };
+
+    Preview(Context c) {
+        super(c);
+        setId(R.id.status_bar_contents);
+        clock = text(R.id.clock, "09:41", 14);
+        addView(clock, new LayoutParams(-2, dp(24), Gravity.CENTER_VERTICAL | Gravity.LEFT));
+        tray = group(R.id.system_icons);
+        addView(tray, new LayoutParams(-2, dp(25), Gravity.CENTER_VERTICAL | Gravity.RIGHT));
+        vpn = picture(R.id.vpn, key);
+        tray.addView(vpn, dp(18), dp(17));
+        LinearLayout first = group(R.id.mobile_combo);
+        network = text(R.id.mobile_type_single, "5G-A", 10);
+        first.addView(network, dp(26), dp(18));
+        first.addView(picture(R.id.mobile_signal, bars1), dp(18), dp(16));
+        tray.addView(first);
+        LinearLayout second = group(R.id.mobile_combo);
+        second.addView(picture(R.id.mobile_signal, bars2), dp(18), dp(16));
+        tray.addView(second);
+        wifi = group(R.id.wifi_combo);
+        wifi.addView(picture(R.id.wifi_signal, fan), dp(17), dp(16));
+        generation = text(R.id.wifi_standard, "7", 10);
+        wifi.addView(generation, dp(7), dp(18));
+        tray.addView(wifi);
+        tray.addView(picture(R.id.battery, battery), dp(24), dp(16));
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        register(this);
+        removeCallbacks(refresh);
+        post(refresh);
+    }
+
+    private void register(View view) {
+        tracker.attach(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) register(group.getChildAt(i));
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(refresh);
+        super.onDetachedFromWindow();
+    }
+
+    void show(Rules rules, BarOptions options, boolean night, boolean connected, int ink, boolean wireless) {
+        this.options = options;
+        clock.setTextColor(ink);
+        network.setTextColor(ink);
+        generation.setTextColor(ink);
+        for (Glyph glyph : new Glyph[]{key, bars1, bars2, fan, battery}) {
+            glyph.ink = ink;
+            glyph.invalidateSelf();
+        }
+        vpn.setVisibility(connected ? VISIBLE : GONE);
+        wifi.setVisibility(wireless ? VISIBLE : GONE);
+        int active = options.has(BarOptions.BOTH) ? Rules.VPN : wireless ? Rules.WIFI : Rules.MOBILE;
+        int color = night ? rules.dark : rules.light;
+        tracker.update(new Rules(color, color, rules.enabled), connected ? active : 0, options);
+        removeCallbacks(refresh);
+        post(refresh);
+        requestLayout();
+    }
+
+    private LinearLayout group(int id) {
+        LinearLayout v = new LinearLayout(getContext());
+        v.setId(id);
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        return v;
+    }
+
+    private TextView text(int id, String value, int size) {
+        TextView v = new TextView(getContext());
+        v.setId(id);
+        v.setText(value);
+        v.setSingleLine();
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size);
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setGravity(Gravity.CENTER);
+        return v;
+    }
+
+    private ImageView picture(int id, Glyph image) {
+        ImageView v = new ImageView(getContext());
+        v.setId(id);
+        v.setImageDrawable(image);
+        v.setScaleType(ImageView.ScaleType.FIT_XY);
+        return v;
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    // Sample glyphs are exclusive to the editor. SystemUI renders the phone's real drawables.
+    private static final class Glyph extends Drawable {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path path = new Path();
+        final int type;
+        int ink;
+        Glyph(int type) { this.type = type; }
+        @Override public void draw(Canvas c) {
             c.save();
-            c.translate(via == Rules.WIFI ? 21 : 0, 0);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(2.8f);
+            c.scale(getBounds().width() / 20f, getBounds().height() / 18f);
             p.setColor(ink);
-            c.drawCircle(5.5f, 16, 4, p);
-            c.drawLine(9, 16, 20, 16, p);
-            c.drawLine(18, 16, 18, 20, p);
+            p.setStyle(Paint.Style.FILL);
+            if (type == 0) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2);
+                c.drawCircle(5, 9, 3, p);
+                c.drawLine(8, 9, 17, 9, p);
+                c.drawLine(15, 9, 15, 12, p);
+            } else if (type == 1 || type == 2) {
+                for (int i = 0; i < 4; i++) {
+                    if (type == 2 && i >= 2) p.setAlpha(72);
+                    c.drawRoundRect(i * 5 + .5f, 12.8f - 4 * i, i * 5 + 4.2f, 17.3f, 1, 1, p);
+                }
+            } else if (type == 3) {
+                path.rewind();
+                path.moveTo(10, 17);
+                path.arcTo(-4, 3, 24, 31, 226, 88, false);
+                path.close();
+                c.drawPath(path, p);
+            } else {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(1.3f);
+                c.drawRoundRect(2, 3, 17, 15, 3, 3, p);
+                c.drawLine(19, 7, 19, 11, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawRoundRect(3.7f, 5, 13.8f, 13, 1, 1, p);
+            }
             c.restore();
         }
-    }
-
-    private void bars(Canvas c, int x, int strength) {
-        p.setColor(color(Rules.MOBILE));
-        for (int i = 0; i < 4; i++) {
-            if (i >= strength) p.setAlpha(65);
-            c.drawRoundRect(x + i * 6, 20 - i * 5, x + i * 6 + 4.4f, 26, 1.7f, 1.7f, p);
-        }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter f) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }

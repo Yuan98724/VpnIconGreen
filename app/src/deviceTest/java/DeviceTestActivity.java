@@ -38,7 +38,19 @@ public final class DeviceTestActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        checkLogStore();
         original = SettingsProvider.local(this);
+        BarOptions before = SettingsProvider.options(this);
+        BarOptions configured = BarOptions.DEFAULT.clock("HH:mm:ss").pin("bluetooth", BarOptions.LEFT)
+                .toggle(BarOptions.DOWN_FIRST, true);
+        SettingsProvider.saveOptions(this, configured);
+        BarOptions loaded = SettingsProvider.snapshot(this).options;
+        check(loaded.format.equals("HH:mm:ss") && loaded.has(BarOptions.DOWN_FIRST)
+                && loaded.side("bluetooth") == BarOptions.LEFT, "settings transfer");
+        SettingsProvider.saveOptions(this, before);
+        getContentResolver().call(SettingsProvider.URI, "slots", "wifi,clock|wifi_standard", null);
+        check(SettingsProvider.discovered(this).contains("wifi")
+                && SettingsProvider.details(this).equals("wifi_standard"), "resource discovery");
         getContentResolver().registerContentObserver(SettingsProvider.URI, false, observer);
         SettingsProvider.save(this, test);
         Rules read = SettingsProvider.read(this);
@@ -96,6 +108,35 @@ public final class DeviceTestActivity extends Activity {
         });
     }
 
+    private void checkLogStore() {
+        try {
+            check(LogStore.clear(this), "clear test logs");
+            long now = System.currentTimeMillis();
+            String row = now + "\tfixture=rotation " + new String(new char[800]).replace('\0', 'a') + "\n";
+            StringBuilder batch = new StringBuilder();
+            for (int i = 0; i < 40; i++) batch.append(row);
+            for (int i = 0; i < 8; i++) LogStore.append(this, batch.toString());
+            String log = LogStore.compose(this, 2);
+            check(log.length() < 220000 && log.contains("fixture=rotation"), "size limit");
+            check(LogStore.clear(this), "clear rotated");
+            String records = (now - 7200000) + "\tfixture=older\n"
+                    + (now - 1300000) + "\tfixture=twentyMinutes\n"
+                    + now + "\tfixture=now\n" + now + "\tbad@email.example";
+            getContentResolver().call(SettingsProvider.URI, "trace", records, null);
+            String recent = LogStore.compose(this,0), hour = LogStore.compose(this,1), all = LogStore.compose(this,2);
+            check(recent.contains("fixture=now") && !recent.contains("twentyMinutes"), "ten minutes");
+            check(hour.contains("twentyMinutes") && !hour.contains("older"), "hour");
+            check(all.contains("fixture=older") && !all.contains("@email") && !all.contains("rotation"), "all events");
+            check(LogStore.clear(this) && LogStore.compose(this,2).contains("Events: 0"), "empty feedback");
+            android.os.HandlerThread thread = new android.os.HandlerThread("TraceFixture");
+            thread.start();
+            Diagnostics.connect(getApplicationContext(), new Handler(thread.getLooper()));
+            Diagnostics.event("fixture=payload");
+            Diagnostics.error("fixture", new IllegalArgumentException("sensitive message"));
+            Log.i("VpnIconGreenTest", "PASS log rotation, clear, time filters, provider and empty report");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
@@ -134,6 +175,14 @@ public final class DeviceTestActivity extends Activity {
         color(image, icons[2], step < 2 ? tint : WHITE);
         color(image, custom, step == 0 ? tint : WHITE);
         color(image, label, step == 0 ? tint : RED);
+        if (step == 1) {
+            try {
+                String dump = LogStore.compose(this, 2);
+                check(dump.contains("fixture=payload") && dump.contains("cause=IllegalArgumentException")
+                        && !dump.contains("sensitive message"), "safe async log");
+                Log.i("VpnIconGreenTest", "PASS async module event delivery, no exception message");
+            } catch (java.io.IOException e) { throw new AssertionError(e); }
+        }
         if (step == 0) {
             label.setTextColor(RED);
             label.setText("4G");
@@ -153,7 +202,7 @@ public final class DeviceTestActivity extends Activity {
             getContentResolver().unregisterContentObserver(observer);
             SettingsProvider.save(this, original);
             Log.i("VpnIconGreenTest", "PASS PixelCopy, redraw, dual SIM, 4G/5G, custom view, detach, preferences " + Rules.hex(tint));
-            finish();
+            new BarDeviceCheck(this).start();
             return;
         }
         capture(step + 1);

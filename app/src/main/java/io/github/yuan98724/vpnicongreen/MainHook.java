@@ -15,29 +15,36 @@ public final class MainHook implements IXposedHookLoadPackage {
     private final IconTracker icons = new IconTracker();
     private boolean started;
 
+    private void boot(Application app) {
+        if (started || !SYSTEM_UI.equals(app.getPackageName())) return;
+        started = true;
+        try {
+            new Monitor(app, icons).start();
+            XposedBridge.log("VpnIconGreen 2.1: SystemUI ready");
+        } catch (Throwable failure) {
+            XposedBridge.log("VpnIconGreen: startup failed " + failure.getClass().getSimpleName());
+        }
+    }
+
     @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam pkg) {
         if (!SYSTEM_UI.equals(pkg.packageName) || !SYSTEM_UI.equals(pkg.processName)) return;
         try {
             XposedHelpers.findAndHookMethod(Instrumentation.class, "callApplicationOnCreate",
                     Application.class, new XC_MethodHook() {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
-                    Application app = (Application) param.args[0];
-                    if (started || !SYSTEM_UI.equals(app.getPackageName())) return;
-                    started = true;
-                    try {
-                        new Monitor(app, icons).start();
-                        XposedBridge.log("VpnIconGreen 2.0: SystemUI ready");
-                    } catch (Throwable failure) {
-                        XposedBridge.log("VpnIconGreen: startup failed " + failure.getClass().getSimpleName());
-                    }
+                    boot((Application) param.args[0]);
                 }
             });
             XposedHelpers.findAndHookMethod(View.class, "onAttachedToWindow", new XC_MethodHook() {
                 @Override protected void afterHookedMethod(MethodHookParam param) {
                     if (Looper.myLooper() != Looper.getMainLooper()) return;
                     try {
-                        icons.attach((View) param.thisObject);
+                        View view = (View) param.thisObject;
+                        if (!started && view.getContext().getApplicationContext() instanceof Application)
+                            boot((Application) view.getContext().getApplicationContext());
+                        icons.attach(view);
                     } catch (Throwable ignored) {
+                        Diagnostics.error("view", ignored);
                         // Skip unfamiliar ROM views without affecting SystemUI.
                     }
                 }

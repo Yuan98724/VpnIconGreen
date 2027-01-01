@@ -27,6 +27,28 @@ final class Monitor {
     private Rules rules = Rules.DEFAULTS;
     private boolean observing, interactive, listening, warned, loaded;
     private int route;
+    private boolean connected, scanned;
+    private BarOptions options = BarOptions.SAFE;
+    private final BarOptions.Rate rate = new BarOptions.Rate();
+    private final Runnable tick = this::sample;
+
+    private void sample() {
+        worker.removeCallbacks(tick);
+        long interval = options.cadence();
+        if (!interactive || interval == 0) {
+            rate.sample(-1, -1, 0);
+            return;
+        }
+        if (options.has(BarOptions.SPEED)) {
+            try {
+                rate.sample(android.net.TrafficStats.getTotalTxBytes(), android.net.TrafficStats.getTotalRxBytes(),
+                        android.os.SystemClock.elapsedRealtime());
+            } catch (RuntimeException e) { rate.sample(-1, -1, 0); }
+        } else rate.sample(-1, -1, 0);
+        String up = rate.up, down = rate.down;
+        main.post(() -> icons.tick(up, down));
+        worker.postDelayed(tick, interval - Math.floorMod(System.currentTimeMillis(), interval));
+    }
 
     Monitor(Context context, IconTracker icons) {
         this.context = context;
@@ -37,6 +59,12 @@ final class Monitor {
         HandlerThread thread = new HandlerThread("VpnIconGreen", android.os.Process.THREAD_PRIORITY_BACKGROUND);
         thread.start();
         worker = new Handler(thread.getLooper());
+        Diagnostics.connect(context, worker);
+        icons.reporter = slots -> worker.post(() -> {
+            try {
+                context.getContentResolver().call(SettingsProvider.URI, "slots", slots, null);
+            } catch (RuntimeException e) { warn(e); }
+        });
         worker.post(this::init);
     }
 
@@ -49,6 +77,9 @@ final class Monitor {
             filter.addAction(Intent.ACTION_SCREEN_OFF);
             filter.addAction(Intent.ACTION_USER_UNLOCKED);
             filter.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
+            filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+            filter.addAction(Intent.ACTION_TIME_CHANGED);
+            filter.addAction("android.intent.action.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED");
             if (Build.VERSION.SDK_INT >= 33)
                 context.registerReceiver(receiver, filter, null, worker, Context.RECEIVER_NOT_EXPORTED);
             else context.registerReceiver(receiver, filter, null, worker);
@@ -61,6 +92,7 @@ final class Monitor {
             NetworkRequest request = new NetworkRequest.Builder().clearCapabilities().build();
             connectivity.registerNetworkCallback(request, callback, worker);
             listening = true;
+            Diagnostics.event("callback=registered");
         } catch (RuntimeException e) {
             warn(e);
         }
@@ -81,13 +113,18 @@ final class Monitor {
             }
         } catch (RuntimeException e) { warn(e); }
         try {
-            rules = SettingsProvider.read(context);
+            SettingsProvider.Snapshot config = SettingsProvider.snapshot(context);
+            rules = config.colors;
+            options = config.options;
             loaded = true;
+            Diagnostics.event("settings=loaded flags=" + options.flags + " tintMask=" + rules.enabled
+                    + " pins=" + options.sides.size());
         } catch (RuntimeException e) {
             // Keep last known preferences during direct boot or an app upgrade.
             warn(e);
         }
         publish();
+        sample();
     }
 
     private void reload() {
@@ -100,12 +137,19 @@ final class Monitor {
             String action = intent.getAction();
             if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                 interactive = false;
+                Diagnostics.event("screen=off");
                 worker.removeCallbacks(scan);
+                sample();
             } else if (Intent.ACTION_CONFIGURATION_CHANGED.equals(action)) {
                 publish();
             } else {
-                if (Intent.ACTION_SCREEN_ON.equals(action)) interactive = true;
+                if (Intent.ACTION_SCREEN_ON.equals(action)) {
+                    interactive = true;
+                    Diagnostics.event("screen=on");
+                }
                 if (!loaded || !observing || Intent.ACTION_USER_UNLOCKED.equals(action)) reload();
+                sample();
+                publish();
                 changed();
             }
         }
@@ -146,10 +190,15 @@ final class Monitor {
                 }
             } catch (RuntimeException e) {
                 networks.clear();
+                vpn = false;
                 warn(e);
             }
             int next = Rules.route(networks);
-            if (next != route) {
+            if (!scanned || next != route || connected != vpn) {
+                scanned = true;
+                connected = vpn;
+                Diagnostics.event("vpn=" + vpn + " transport=" +
+                        (next == Rules.WIFI ? "wifi" : next == Rules.MOBILE ? "cellular" : "none"));
                 route = next;
                 publish();
             }
@@ -159,14 +208,16 @@ final class Monitor {
 
     private void publish() {
         Rules snapshot = rules;
-        int via = route;
+        BarOptions current = options;
+        int via = connected && current.has(BarOptions.BOTH) ? Rules.VPN : route;
         main.post(() -> {
-            try { icons.update(snapshot, via); }
-            catch (RuntimeException ignored) { /* Keep host UI alive. */ }
+            try { icons.update(snapshot, via, current); }
+            catch (RuntimeException error) { Diagnostics.error("apply", error); }
         });
     }
 
     private void warn(RuntimeException error) {
+        Diagnostics.error("monitor", error);
         if (!warned) Log.w("VpnIconGreen", "Limited integration: " + error.getClass().getSimpleName());
         warned = true;
     }

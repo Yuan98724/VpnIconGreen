@@ -34,8 +34,16 @@ public final class SettingsActivity extends Activity {
     private int ink, muted, accent, paper, surface, soft;
     private Rules rules;
     private LinearLayout example;
-    private Preview wifi, mobile;
-    private TextView title, wifiLabel, mobileLabel, dayTab, nightTab, hex;
+    private Preview preview;
+    private boolean wireless = true;
+    private BarOptions options;
+    private int selected;
+    private final TextView[] tabs = new TextView[3];
+    private final LinearLayout[] pages = new LinearLayout[3];
+    private final java.util.Map<Integer, Switch> optionsUi = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, TextView[]> pins = new java.util.LinkedHashMap<>();
+    private TextView pattern;
+    private TextView title, dayTab, nightTab, hex;
     private Switch simulation;
     private ScrollView scroll;
 
@@ -46,6 +54,10 @@ public final class SettingsActivity extends Activity {
         night = state == null ? dark : state.getBoolean("night", dark);
         connected = state == null || state.getBoolean("preview", true);
         rules = SettingsProvider.local(this);
+        options = SettingsProvider.options(this);
+        period = state == null ? 2 : state.getInt("period", 2);
+        selected = state == null ? 0 : state.getInt("selected");
+        wireless = state == null || state.getBoolean("wireless", true);
         ink = dark ? 0xffedf5f1 : 0xff142821;
         muted = dark ? 0xffadbbb6 : 0xff586963;
         accent = dark ? 0xff79dfbc : 0xff006b51;
@@ -63,15 +75,18 @@ public final class SettingsActivity extends Activity {
         column.setPadding(0, dp(6), 0, dp(20));
         header(column);
         preview(column);
-        palette(column);
-        targets(column);
+        sections(column);
         guide(column);
+        logActions(column);
         render();
         if (state != null) scroll.post(() -> scroll.scrollTo(0, state.getInt("offset")));
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putInt("period", period);
+        state.putInt("selected", selected);
+        state.putBoolean("wireless", wireless);
         state.putBoolean("night", night);
         state.putBoolean("preview", connected);
         state.putInt("offset", scroll.getScrollY());
@@ -116,7 +131,7 @@ public final class SettingsActivity extends Activity {
         TextView reset = button(R.string.restore);
         reset.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(R.string.reset_title)
                 .setMessage(R.string.reset_body).setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.restore, (d, w) -> save(Rules.DEFAULTS)).show());
+                .setPositiveButton(R.string.restore, (d, w) -> { saveOptions(BarOptions.DEFAULT); save(Rules.DEFAULTS); }).show());
         row.addView(reset);
         row.setMinimumHeight(dp(68));
         add(parent, row, 0);
@@ -124,9 +139,9 @@ public final class SettingsActivity extends Activity {
 
     private void preview(LinearLayout parent) {
         example = group(false);
-        example.setPadding(dp(18), dp(8), dp(18), dp(12));
+        example.setPadding(dp(13), dp(5), dp(13), dp(10));
         LinearLayout row = group(true);
-        title = label(R.string.preview, 17, ink, true);
+        title = label(R.string.preview, 16, ink, true);
         fill(row, title);
         simulation = new Switch(this);
         simulation.setTextSize(13);
@@ -137,33 +152,215 @@ public final class SettingsActivity extends Activity {
         });
         row.addView(simulation);
         add(example, row, 0);
-        wifiLabel = label(0, 15, muted, false);
-        wifiLabel.setText("Wi-Fi");
-        mobileLabel = label(R.string.via_mobile, 15, muted, false);
-        wifi = new Preview(this, Rules.WIFI);
-        mobile = new Preview(this, Rules.MOBILE);
-        previewRow(wifiLabel, wifi);
-        previewRow(mobileLabel, mobile);
-        add(parent, example, 6);
-        LinearLayout tabs = group(true);
-        tabs.setBackground(round(soft, 28));
-        tabs.setPadding(dp(4), dp(4), dp(4), dp(4));
+        preview = new Preview(this);
+        preview.setMinimumHeight(dp(48));
+        preview.setOnClickListener(v -> { wireless = !wireless; render(); });
+        preview.setContentDescription(getString(R.string.sample_tap));
+        add(example, preview, 0);
+        add(parent, example, 4);
+    }
+
+    private void sections(LinearLayout parent) {
+        LinearLayout row = group(true);
+        row.setPadding(dp(4), dp(4), dp(4), dp(4));
+        row.setBackground(round(soft, 28));
+        int[] labels = {R.string.layout, R.string.colors, R.string.places};
+        for (int i = 0; i < 3; i++) {
+            int page = i;
+            TextView tab = button(labels[i]);
+            tab.setPadding(0, 0, 0, 0);
+            tab.setOnClickListener(v -> {
+                selected = page;
+                if (page == 2) positions();
+                render();
+            });
+            tabs[i] = tab;
+            fill(row, tab);
+        }
+        add(parent, row, 14);
+        for (int i = 0; i < 3; i++) {
+            pages[i] = group(false);
+            add(parent, pages[i], 0);
+        }
+        LinearLayout sims = card(pages[0]);
+        option(sims, BarOptions.STACK, R.string.stack, R.string.stack_help);
+        option(sims, BarOptions.INVERT_SIM, R.string.order_sim, 0);
+        LinearLayout rates = card(pages[0]);
+        option(rates, BarOptions.SPEED, R.string.speed, R.string.speed_help);
+        option(rates, BarOptions.DOWN_FIRST, R.string.order_speed, 0);
+        LinearLayout clock = card(pages[0]);
+        option(clock, BarOptions.CLOCK, R.string.clock, 0);
+        LinearLayout editor = group(true);
+        editor.setMinimumHeight(dp(52));
+        fill(editor, label(R.string.format, 15, muted, false));
+        pattern = label(0, 15, accent, true);
+        pattern.setMaxWidth(dp(178));
+        pattern.setTypeface(Typeface.MONOSPACE);
+        editor.addView(pattern);
+        editor.setBackground(ripple(surface, 12));
+        editor.setOnClickListener(v -> changeTime());
+        add(clock, editor, 0);
+        LinearLayout themes = group(true);
         dayTab = button(R.string.day);
         nightTab = button(R.string.night);
         dayTab.setOnClickListener(v -> { night = false; render(); });
         nightTab.setOnClickListener(v -> { night = true; render(); });
-        fill(tabs, dayTab);
-        fill(tabs, nightTab);
-        add(parent, tabs, 16);
+        fill(themes, dayTab);
+        fill(themes, nightTab);
+        add(pages[1], themes, 12);
+        palette(pages[1]);
+        targets(pages[1]);
+        option(card(pages[1]), BarOptions.BOTH, R.string.both, R.string.both_help);
+        if (selected == 2) positions();
     }
 
-    private void previewRow(TextView label, Preview image) {
-        LinearLayout row = group(true);
-        row.setMinimumHeight(dp(40));
-        label.setPadding(0, 0, dp(6), 0);
-        fill(row, label);
-        row.addView(image, dp(144), dp(34));
-        add(example, row, 0);
+    private LinearLayout card(LinearLayout parent) {
+        LinearLayout box = group(false);
+        box.setBackground(round(surface, 22));
+        box.setPadding(dp(16), dp(6), dp(14), dp(6));
+        add(parent, box, 12);
+        return box;
+    }
+
+    private void option(LinearLayout parent, int flag, int name, int hint) {
+        LinearLayout row = group(true), content = group(false);
+        row.setPadding(0, dp(4), 0, dp(4));
+        content.setPadding(0, 0, dp(8), 0);
+        content.addView(label(name, 16, ink, hint != 0));
+        if (hint != 0) content.addView(label(hint, 13, muted, false));
+        fill(row, content);
+        Switch control = new Switch(this);
+        control.setMinHeight(dp(48));
+        control.setMinWidth(dp(48));
+        control.setContentDescription(getString(name));
+        control.setOnCheckedChangeListener((v, checked) -> {
+            if (!rendering) saveOptions(options.toggle(flag, checked));
+        });
+        row.addView(control);
+        row.setOnClickListener(v -> { if (control.isEnabled()) control.toggle(); });
+        optionsUi.put(flag, control);
+        add(parent, row, 0);
+    }
+
+    private void changeTime() {
+        LinearLayout wrap = group(false);
+        wrap.setPadding(dp(24), dp(12), dp(24), 0);
+        EditText input = new EditText(this);
+        input.setSingleLine();
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
+        input.setText(options.format);
+        input.selectAll();
+        add(wrap, input, 0);
+        TextView result = label(0, 17, accent, true);
+        add(wrap, result, 8);
+        add(wrap, label(R.string.format_help, 13, muted, false), 6);
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable text) {
+                String value = text.toString();
+                result.setText(BarOptions.validFormat(value)
+                        ? options.clock(value).time(System.currentTimeMillis()) : getString(R.string.bad_time));
+            }
+        });
+        result.setText(options.time(System.currentTimeMillis()));
+        for (String value : new String[]{"HH:mm", "HH:mm:ss", "M/d E HH:mm", "a h:mm"}) {
+            TextView suggestion = button(0);
+            suggestion.setText(value);
+            suggestion.setOnClickListener(v -> { input.setText(value); input.setSelection(value.length()); });
+            add(wrap, suggestion, 0);
+        }
+        ScrollView area = new ScrollView(this);
+        area.addView(wrap);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.format).setView(area)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (!BarOptions.validFormat(value)) { input.setError(getString(R.string.bad_time)); return; }
+            saveOptions(options.clock(value));
+            dialog.dismiss();
+        });
+    }
+
+    private void positions() {
+        LinearLayout parent = pages[2];
+        parent.removeAllViews();
+        pins.clear();
+        TextView help = label(R.string.positions_help, 14, muted, false);
+        help.setPadding(dp(8), 0, dp(8), 0);
+        add(parent, help, 14);
+        TextView clear = button(R.string.icon_clear);
+        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(R.string.reset_positions)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.restore,
+                        (d,w) -> saveOptions(new BarOptions(options.flags, options.format, ""))).show());
+        add(parent, clear, 0);
+        java.util.LinkedHashMap<String,String> known = new java.util.LinkedHashMap<>();
+        for (String entry : getResources().getStringArray(R.array.slot_names)) {
+            int index = entry.indexOf('|');
+            known.put(entry.substring(0, index), entry.substring(index + 1));
+        }
+        java.util.LinkedHashMap<String,String> names = new java.util.LinkedHashMap<>();
+        for (String key : SettingsProvider.discovered(this).split(",")) {
+            if (BarOptions.validSlot(key)) names.put(key, known.containsKey(key) ? known.get(key) :
+                    key.startsWith("notification_") ? known.get("notifications") + " " + key.substring(13) : key);
+        }
+        names.putAll(known);
+        for (String key : options.sides.keySet()) if (!names.containsKey(key)) names.put(key, key);
+        LinearLayout box = card(parent);
+        for (String key : names.keySet()) {
+            LinearLayout row = group(true);
+            row.setMinimumHeight(dp(58));
+            TextView text = label(0, 15, ink, false);
+            text.setText(names.get(key));
+            text.setPadding(0, 0, dp(8), 0);
+            fill(row, text);
+            TextView[] choices = new TextView[3];
+            int[] labels = {R.string.auto, R.string.left, R.string.right};
+            for (int side = 0; side < 3; side++) {
+                int value = side;
+                TextView tab = button(labels[side]);
+                tab.setTextSize(14);
+                tab.setPadding(dp(3), 0, dp(3), 0);
+                tab.setContentDescription(names.get(key) + " · " + getString(labels[side]));
+                tab.setOnClickListener(v -> saveOptions(options.pin(key, value)));
+                row.addView(tab);
+                choices[side] = tab;
+            }
+            pins.put(key, choices);
+            add(box, row, 0);
+        }
+    }
+
+    private void saveOptions(BarOptions options) {
+        this.options = options;
+        SettingsProvider.saveOptions(this, options);
+        render();
+    }
+
+    private void renderSections() {
+        for (int i = 0; i < 3; i++) {
+            pages[i].setVisibility(i == selected ? View.VISIBLE : View.GONE);
+            styleTab(tabs[i], i == selected);
+        }
+        for (int flag : optionsUi.keySet()) {
+            Switch control = optionsUi.get(flag);
+            control.setChecked(options.has(flag));
+            boolean enabled = (flag != BarOptions.INVERT_SIM || options.has(BarOptions.STACK))
+                    && (flag != BarOptions.DOWN_FIRST || options.has(BarOptions.SPEED));
+            control.setEnabled(enabled);
+            ((View) control.getParent()).setAlpha(enabled ? 1 : .45f);
+        }
+        pattern.setText(options.format + "  ›");
+        for (String key : pins.keySet()) {
+            TextView[] choices = pins.get(key);
+            for (int i = 0; i < 3; i++) {
+                boolean active = options.sides.getOrDefault(key, BarOptions.AUTO) == i;
+                choices[i].setSelected(active);
+                choices[i].setTextColor(active ? accent : muted);
+                choices[i].setBackground(ripple(active ? soft : Color.TRANSPARENT, 18));
+            }
+        }
     }
 
     private void palette(LinearLayout parent) {
@@ -225,6 +422,116 @@ public final class SettingsActivity extends Activity {
         add(parent, box, 8);
     }
 
+    private static final int PICK_LOG = 106;
+    private int period = 2;
+    private TextView exportButton;
+
+    private void logActions(LinearLayout parent) {
+        LinearLayout row = group(true);
+        TextView diagnostic = button(R.string.diagnostic);
+        diagnostic.setOnClickListener(v -> diagnostics());
+        fill(row, diagnostic);
+        exportButton = button(R.string.export_log);
+        exportButton.setBackground(ripple(soft, 24));
+        exportButton.setOnClickListener(v -> logDialog());
+        fill(row, exportButton);
+        add(parent, row, 8);
+    }
+
+    private void logDialog() {
+        LinearLayout box = group(false);
+        box.setPadding(dp(22), dp(12), dp(20), 0);
+        add(box, label(Build.VERSION.SDK_INT >= 29 ? R.string.range_note : R.string.legacy_note, 14, muted, false), 0);
+        android.widget.RadioGroup ranges = new android.widget.RadioGroup(this);
+        int[] names = {R.string.last_ten, R.string.last_hour, R.string.all_events};
+        for (int i = 0; i < names.length; i++) {
+            android.widget.RadioButton r = new android.widget.RadioButton(this);
+            r.setId(View.generateViewId());
+            r.setText(names[i]);
+            r.setMinHeight(dp(48));
+            ranges.addView(r, MATCH, WRAP);
+            if (period == i) ranges.check(r.getId());
+        }
+        add(box, ranges, 8);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        new AlertDialog.Builder(this).setTitle(R.string.export_log).setView(scroll)
+                .setNeutralButton(R.string.clear_history, (d,w) -> clearHistory())
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.save_file, (d,w) -> {
+                    period = ranges.indexOfChild(ranges.findViewById(ranges.getCheckedRadioButtonId()));
+                    if (period < 0) period = 2;
+                    if (Build.VERSION.SDK_INT >= 29) saveLog(null);
+                    else {
+                        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+                        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                        intent.setType("text/plain");
+                        intent.putExtra(android.content.Intent.EXTRA_TITLE, LogStore.filename());
+                        try { startActivityForResult(intent, PICK_LOG); }
+                        catch (android.content.ActivityNotFoundException e) { toast(R.string.export_failed); }
+                    }
+                }).show();
+    }
+
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_LOG && result == RESULT_OK && data != null && data.getData() != null)
+            saveLog(data.getData());
+    }
+
+    private void clearHistory() {
+        new AlertDialog.Builder(this).setMessage(R.string.clear_question)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.clear_history, (d,w) -> new Thread(() -> {
+                    boolean ok = LogStore.clear(getApplicationContext());
+                    runOnUiThread(() -> toast(ok ? R.string.cleared : R.string.clear_error));
+                }, "ClearModuleLog").start()).show();
+    }
+
+    private void toast(int message) {
+        android.widget.Toast.makeText(getApplicationContext(), message, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void saveLog(android.net.Uri dest) {
+        int chosen = period;
+        exportButton.setEnabled(false);
+        exportButton.setText(R.string.saving);
+        new Thread(() -> {
+            // Allow the short SystemUI event batch from the last toggle to arrive.
+            android.os.SystemClock.sleep(300);
+            String saved;
+            try { saved = LogStore.export(getApplicationContext(), chosen, dest); }
+            catch (java.io.IOException | RuntimeException error) { saved = null; }
+            final String path = saved;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    toast(path == null ? R.string.export_failed : R.string.export_done);
+                    return;
+                }
+                exportButton.setText(R.string.export_log);
+                exportButton.setEnabled(true);
+                if (path == null) { toast(R.string.export_failed); return; }
+                new AlertDialog.Builder(this).setTitle(R.string.export_done).setMessage(path)
+                        .setPositiveButton(R.string.confirm, null).show();
+            });
+        }, "ExportModuleLog").start();
+    }
+
+    private void diagnostics() {
+        String ids = SettingsProvider.discovered(this);
+        String controls = SettingsProvider.details(this);
+        String details = "VpnIconGreen 2.1-os4.2 · Android " + Build.VERSION.RELEASE
+                + "\n" + Build.MANUFACTURER + " " + Build.MODEL
+                + "\n\n" + (ids.isEmpty() ? getString(R.string.waiting) :
+                        getString(R.string.seen) + "\n" + ids.replace(",", " · "))
+                + "\n\n" + getString(R.string.widgets) + "\n" + (controls.isEmpty() ? "—" : controls.replace(",", " · "));
+        new AlertDialog.Builder(this).setTitle(R.string.diagnostic).setMessage(details)
+                .setPositiveButton(R.string.confirm, null)
+                .setNeutralButton(android.R.string.copy, (d,w) ->
+                        getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                                android.content.ClipData.newPlainText("VpnIconGreen", details))).show();
+    }
+
     private void guide(LinearLayout parent) {
         LinearLayout row = group(true);
         row.setPadding(dp(16), dp(14), dp(18), dp(14));
@@ -282,10 +589,8 @@ public final class SettingsActivity extends Activity {
         simulation.setTrackTintList(ColorStateList.valueOf((connected ? highlight : secondary) & 0x55ffffff));
         simulation.setChecked(connected);
         simulation.setText(connected ? R.string.connected : R.string.disconnected);
-        wifiLabel.setTextColor(secondary);
-        mobileLabel.setTextColor(secondary);
-        wifi.show(rules, night, connected, foreground);
-        mobile.show(rules, night, connected, foreground);
+        renderSections();
+        preview.show(rules, options, night, connected, foreground, wireless);
         styleTab(dayTab, !night);
         styleTab(nightTab, night);
         int color = night ? rules.dark : rules.light;

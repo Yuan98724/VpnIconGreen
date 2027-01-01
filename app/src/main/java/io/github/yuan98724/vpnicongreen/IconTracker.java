@@ -21,10 +21,35 @@ final class IconTracker implements View.OnAttachStateChangeListener {
     }
 
     private final WeakHashMap<View, Target> views = new WeakHashMap<>();
+    private final WeakHashMap<ViewGroup, java.lang.ref.WeakReference<BarRenderer>> bars = new WeakHashMap<>();
+    private BarOptions options = BarOptions.SAFE;
+    java.util.function.Consumer<String> reporter;
+    private String up = "↑ —", down = "↓ —";
+
+    void watch(ViewGroup root) {
+        java.lang.ref.WeakReference<BarRenderer> ref = bars.get(root);
+        if (ref != null && ref.get() != null && ref.get().alive()) return;
+        BarRenderer bar = new BarRenderer(root, slots -> {
+            if (reporter != null) reporter.accept(slots);
+        });
+        bars.put(root, new java.lang.ref.WeakReference<>(bar));
+        bar.configure(options, rules, route);
+        bar.tick(up, down);
+    }
+
+    void tick(String up, String down) {
+        this.up = up;
+        this.down = down;
+        for (java.lang.ref.WeakReference<BarRenderer> ref : bars.values()) {
+            BarRenderer bar = ref.get();
+            if (bar != null) bar.tick(up, down);
+        }
+    }
+
     private Rules rules = Rules.DEFAULTS;
     private int route;
 
-    private static String id(View view) {
+    static String id(View view) {
         if (view.getId() <= 0) return "";
         try {
             return view.getResources().getResourceEntryName(view.getId()).toLowerCase(Locale.ROOT);
@@ -34,10 +59,18 @@ final class IconTracker implements View.OnAttachStateChangeListener {
     }
 
     void attach(View v) {
-        if (v instanceof ViewGroup || views.containsKey(v)) return;
+        if (v instanceof ViewGroup) {
+            if (BarRenderer.isRoot((ViewGroup) v)) watch((ViewGroup) v);
+            return;
+        }
+        if (views.containsKey(v)) return;
         String name = id(v);
+        if (name.equals("clock") || name.equals("mobile_signal") || name.equals("wifi_signal")) {
+            ViewGroup root = BarRenderer.ancestor(v);
+            if (root != null) watch(root);
+        }
         if (!(v instanceof ImageView || v instanceof TextView)
-                && !name.contains("type") && !name.contains("signal")) return;
+                && !name.contains("type") && !name.contains("signal") && !name.startsWith("wifi") && !name.startsWith("mobile")) return;
         if (!name.isEmpty() && !name.equals("icon") && !name.startsWith("wifi")
                 && !name.startsWith("mobile") && !name.startsWith("wlan")
                 && !name.contains("signal") && !name.contains("type")) return;
@@ -46,9 +79,11 @@ final class IconTracker implements View.OnAttachStateChangeListener {
         for (int i = 0; i < 12 && parent.getParent() instanceof View; i++) {
             parent = (View) parent.getParent();
             path.append(id(parent)).append(' ');
+            if (parent.getClass().getSimpleName().endsWith("StatusIconContainer")) path.append("statusiconcontainer ");
         }
         int kind = Rules.icon(name, path.toString());
         if (kind == 0 || (name.isEmpty() && !(v instanceof ImageView))) return;
+        Diagnostics.event("target=" + name + " kind=" + kind);
         Target target = new Target(kind);
         views.put(v, target);
         v.addOnAttachStateChangeListener(this);
@@ -63,8 +98,17 @@ final class IconTracker implements View.OnAttachStateChangeListener {
     }
 
     void update(Rules rules, int route) {
+        update(rules, route, options);
+    }
+
+    void update(Rules rules, int route, BarOptions options) {
+        this.options = options;
         this.rules = rules;
         this.route = route;
+        for (java.lang.ref.WeakReference<BarRenderer> ref : bars.values()) {
+            BarRenderer bar = ref.get();
+            if (bar != null) bar.configure(options, rules, route);
+        }
         for (View v : new ArrayList<>(views.keySet())) {
             Target target = views.get(v);
             if (target != null && v != null) apply(v, target);

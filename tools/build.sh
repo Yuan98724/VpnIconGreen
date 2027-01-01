@@ -7,7 +7,7 @@ pkg=io/github/yuan98724/vpnicongreen
 case "$variant" in
   test)
     mkdir -p build/test
-    javac --release 8 -encoding UTF-8 -d build/test "$src/java/$pkg/Rules.java" app/src/test/java/*.java
+    javac --release 8 -encoding UTF-8 -d build/test "$src/java/$pkg/Rules.java" "$src/java/$pkg/BarOptions.java" app/src/test/java/*.java
     exec java -ea -cp build/test io.github.yuan98724.vpnicongreen.RuleTest
     ;;
   release)
@@ -62,7 +62,7 @@ jar cf "$out/app.jar" -C "$out/classes" .
 "$bt/d8" --min-api 26 --lib "$android" --classpath "$api" --output "$out/dex" "$out/app.jar"
 zip -qj "$out/base.apk" "$out/dex/classes.dex"
 "$bt/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
-apk="$out/VpnIconGreen-2.0-$variant.apk"
+apk="$out/VpnIconGreen-2.1-os4-$variant.apk"
 "$bt/apksigner" sign --ks "$key" --ks-key-alias "$aliasName" --ks-pass "$pass" \
   --out "$apk" "$out/aligned.apk"
 "$bt/apksigner" verify --verbose --print-certs "$apk"

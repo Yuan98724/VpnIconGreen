@@ -9,7 +9,7 @@ The Gradle wrapper runs the original style of command-line build with aapt2, jav
 # Alternatively, bash tools/build.sh test and bash tools/build.sh debug
 ```
 
-Install only `build/debug/VpnIconGreen-2.0-debug.apk` for debugging. Debug keys stay in the local .gradle directory. To sign a release, set the following variables to point at your own keystore and password file. Use a single-line file outside the source tree and the same password for the key and keystore.
+Install only `build/debug/VpnIconGreen-2.1-os4-debug.apk` for debugging. Debug keys stay in the local .gradle directory. To sign a release, set the following variables to point at your own keystore and password file. Use a single-line file outside the source tree and the same password for the key and keystore.
 
 ```sh
 export VPNICON_KEYSTORE=/private/path/release.p12
@@ -18,7 +18,7 @@ export VPNICON_ALIAS=vpnicon
 ./gradlew assembleRelease
 ```
 
-The signed output is `build/release/VpnIconGreen-2.0-release.apk`. The published name is `VpnIconGreen-2.0.apk`. A locally signed build cannot update a package signed with a different key.
+The signed output is `build/release/VpnIconGreen-2.1-os4-release.apk`. The local OS4 test APK is named `VpnIconGreen-2.1-os4.2.apk`. A locally signed build cannot update a package signed with a different key.
 
 ## Emulator tests
 
@@ -26,18 +26,18 @@ Use an isolated emulator without the release build installed. The device test te
 
 ```sh
 ./gradlew assembleDeviceTest
-adb install -r build/device/VpnIconGreen-2.0-device.apk
+adb install -r build/device/VpnIconGreen-2.1-os4-device.apk
 adb shell cmd uimode night no
 adb shell am start -S -W -n io.github.yuan98724.vpnicongreen/.DeviceTestActivity
-# Wait for PASS, then repeat with night yes.
+# Wait for both PASS messages, then repeat with night yes.
 adb logcat -s VpnIconGreenTest:I AndroidRuntime:E
 ```
 
-The fixture uses PixelCopy on a real window, checks the rendered image and text colors after signal updates, tests a separate custom-drawn label, reattaches views, verifies that the notification area and VPN key are untouched, and checks provider notifications. The test activity and its resources are excluded from the release build.
+The fixture uses PixelCopy on a real window, checks the rendered image and text colors after signal updates, tests a separate custom-drawn label, reattaches views, verifies that the notification area and VPN key are untouched, and checks provider notifications. It also checks eight frames of the status bar renderer, including row inversion, the extra 5G-A mark, a Wi-Fi generation digit, traffic line order, slot movement, a crowded layout and restoring the native view. The device test classes are excluded from the release build.
 
 ## On-device checklist
 
-- Disable the v1 module. Install v2, open settings, select only System UI in LSPosed, reboot and check for the SystemUI ready message.
+- Disable the v1 module. Disable competing status bar tweaks, install the OS4 test build, open settings, select only System UI in LSPosed, reboot and check for the SystemUI ready message.
 - Connect a VPN over Wi-Fi, switch to cellular and disconnect. Confirm the VPN key stays visible when provided by Android and that colors revert after disconnect.
 - Check both SIM slots, independent network type toggling, a custom color, app restarts, theme changes and screen off/on.
 - Record the device, ROM and affected controls when reporting an issue. Redact personal data.
