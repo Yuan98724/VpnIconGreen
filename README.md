@@ -45,6 +45,15 @@
 
 已通过 336 项规则检查和 Android 15 模拟器上的测试窗口检查，包含两个主题的渲染、换位、标签着色、日志和覆盖安装。尚未连接加载 LSPosed 的 K90 Pro Max 验证。1.0 和 2.0 仍可从历史版本下载。
 
+## 致谢 / Credits
+
+感谢米客和西米露的作者与贡献者！
+
+- 双卡信号采用上排圆角柱、下排方点的设计。这一设计和双排网速的排版借鉴了[米客（Pengeek）](https://github.com/MonwF/customiuizer)。
+- 双排网速的布局选项、电池位置调整和控制中心下拉时的状态栏适配参考了[西米露（HyperCeiler）](https://github.com/ReChronoRain/HyperCeiler)。
+
+[Pengeek](https://github.com/MonwF/customiuizer) inspired the stacked dual-SIM icon and two-line network speed display. We also drew on [HyperCeiler](https://github.com/ReChronoRain/HyperCeiler) for network speed settings, battery positioning and status bar behavior when opening Control Center.
+
 ## English
 
 An OS4 pre-release for testing. Disable conflicting tweaks and enable only System UI in LSPosed. A real LSPosed device is still needed to confirm vendor behavior. The editor uses sample icons. Diagnostic reports include device and OS metadata, settings, icon resource names and module events such as VPN transitions. Export is local and manual. See [build instructions](docs/BUILD.md).
