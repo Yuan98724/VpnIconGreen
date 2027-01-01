@@ -30,7 +30,7 @@ public final class SettingsActivity extends Activity {
     private static final int[] PALETTE = {Rules.GREEN, 0xff00a88a, 0xff2583ea, 0xff9165ed, 0xffef5578, 0xfff2a120};
     private final Swatch[] swatches = new Swatch[PALETTE.length];
     private final Switch[] switches = new Switch[3];
-    private boolean dark, night, connected, rendering;
+    private boolean dark, night, connected, previewTouched, rendering;
     private int ink, muted, accent, paper, surface, soft;
     private Rules rules;
     private LinearLayout example;
@@ -52,18 +52,19 @@ public final class SettingsActivity extends Activity {
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         night = state == null ? dark : state.getBoolean("night", dark);
-        connected = state == null || state.getBoolean("preview", true);
+        connected = state != null && state.getBoolean("preview");
+        previewTouched = state != null && state.getBoolean("previewTouched");
         rules = SettingsProvider.local(this);
         options = SettingsProvider.options(this);
         period = state == null ? 2 : state.getInt("period", 2);
         selected = state == null ? 0 : state.getInt("selected");
         wireless = state == null || state.getBoolean("wireless", true);
-        ink = dark ? 0xffedf5f1 : 0xff142821;
-        muted = dark ? 0xffadbbb6 : 0xff586963;
-        accent = dark ? 0xff79dfbc : 0xff006b51;
-        paper = dark ? 0xff101714 : 0xfff4f7f5;
-        surface = dark ? 0xff1c2521 : 0xffffffff;
-        soft = dark ? 0xff293b33 : 0xffe2ede7;
+        ink = dark ? 0xfff4f5f7 : 0xff171b22;
+        muted = dark ? 0xffa3aab5 : 0xff656d7b;
+        accent = dark ? 0xff62dfbb : 0xff00785e;
+        paper = dark ? 0xff101113 : 0xfff4f5f7;
+        surface = dark ? 0xff1d1f23 : 0xffffffff;
+        soft = dark ? 0xff183c34 : 0xffe3f4ef;
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(paper);
         scroll.setClipToPadding(true);
@@ -89,6 +90,7 @@ public final class SettingsActivity extends Activity {
         state.putBoolean("wireless", wireless);
         state.putBoolean("night", night);
         state.putBoolean("preview", connected);
+        state.putBoolean("previewTouched", previewTouched);
         state.putInt("offset", scroll.getScrollY());
     }
 
@@ -124,31 +126,31 @@ public final class SettingsActivity extends Activity {
         LinearLayout row = group(true);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher);
-        row.addView(logo, dp(44), dp(44));
-        TextView name = label(R.string.app_name, 23, ink, true);
+        row.addView(logo, dp(34), dp(34));
+        TextView name = label(R.string.app_name, 21, ink, true);
         name.setPadding(dp(10), 0, 0, 0);
         fill(row, name);
         TextView reset = button(R.string.restore);
         reset.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(R.string.reset_title)
-                .setMessage(R.string.reset_body).setNegativeButton(android.R.string.cancel, null)
+                .setMessage(R.string.reset_body).setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.restore, (d, w) -> { saveOptions(BarOptions.DEFAULT); save(Rules.DEFAULTS); }).show());
         row.addView(reset);
-        row.setMinimumHeight(dp(68));
+        row.setMinimumHeight(dp(58));
         add(parent, row, 0);
     }
 
     private void preview(LinearLayout parent) {
         example = group(false);
-        example.setPadding(dp(13), dp(5), dp(13), dp(10));
+        example.setPadding(dp(16), dp(2), dp(16), dp(6));
         LinearLayout row = group(true);
-        title = label(R.string.preview, 16, ink, true);
+        title = label(R.string.preview, 15, ink, true);
         fill(row, title);
-        simulation = new Switch(this);
+        simulation = toggle();
         simulation.setTextSize(13);
-        simulation.setSwitchPadding(dp(6));
+        simulation.setSwitchPadding(dp(10));
         simulation.setMinHeight(dp(48));
         simulation.setOnCheckedChangeListener((v, checked) -> {
-            if (!rendering) { connected = checked; render(); }
+            if (!rendering) { previewTouched = true; connected = checked; render(); }
         });
         row.addView(simulation);
         add(example, row, 0);
@@ -162,8 +164,7 @@ public final class SettingsActivity extends Activity {
 
     private void sections(LinearLayout parent) {
         LinearLayout row = group(true);
-        row.setPadding(dp(4), dp(4), dp(4), dp(4));
-        row.setBackground(round(soft, 28));
+
         int[] labels = {R.string.layout, R.string.colors, R.string.places};
         for (int i = 0; i < 3; i++) {
             int page = i;
@@ -171,13 +172,14 @@ public final class SettingsActivity extends Activity {
             tab.setPadding(0, 0, 0, 0);
             tab.setOnClickListener(v -> {
                 selected = page;
+                if (!previewTouched) connected = page == 1;
                 if (page == 2) positions();
                 render();
             });
             tabs[i] = tab;
             fill(row, tab);
         }
-        add(parent, row, 14);
+        add(parent, row, 8);
         for (int i = 0; i < 3; i++) {
             pages[i] = group(false);
             add(parent, pages[i], 0);
@@ -191,11 +193,14 @@ public final class SettingsActivity extends Activity {
         LinearLayout clock = card(pages[0]);
         option(clock, BarOptions.CLOCK, R.string.clock, 0);
         LinearLayout editor = group(true);
-        editor.setMinimumHeight(dp(52));
+        divider(clock);
+        editor.setMinimumHeight(dp(49));
         fill(editor, label(R.string.format, 15, muted, false));
         pattern = label(0, 15, accent, true);
         pattern.setMaxWidth(dp(178));
-        pattern.setTypeface(Typeface.MONOSPACE);
+        pattern.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pattern.setSingleLine();
+        pattern.setEllipsize(android.text.TextUtils.TruncateAt.END);
         editor.addView(pattern);
         editor.setBackground(ripple(surface, 12));
         editor.setOnClickListener(v -> changeTime());
@@ -207,7 +212,7 @@ public final class SettingsActivity extends Activity {
         nightTab.setOnClickListener(v -> { night = true; render(); });
         fill(themes, dayTab);
         fill(themes, nightTab);
-        add(pages[1], themes, 12);
+        add(pages[1], themes, 6);
         palette(pages[1]);
         targets(pages[1]);
         option(card(pages[1]), BarOptions.BOTH, R.string.both, R.string.both_help);
@@ -216,20 +221,22 @@ public final class SettingsActivity extends Activity {
 
     private LinearLayout card(LinearLayout parent) {
         LinearLayout box = group(false);
-        box.setBackground(round(surface, 22));
-        box.setPadding(dp(16), dp(6), dp(14), dp(6));
-        add(parent, box, 12);
+        box.setBackground(round(surface, 16));
+        box.setPadding(dp(16), dp(2), dp(16), dp(2));
+        add(parent, box, 9);
         return box;
     }
 
     private void option(LinearLayout parent, int flag, int name, int hint) {
         LinearLayout row = group(true), content = group(false);
-        row.setPadding(0, dp(4), 0, dp(4));
+        if (parent.getChildCount() > 0) divider(parent);
+        int pad = hint == 0 ? 1 : 7;
+        row.setPadding(0, dp(pad), 0, dp(pad));
         content.setPadding(0, 0, dp(8), 0);
-        content.addView(label(name, 16, ink, hint != 0));
+        content.addView(label(name, hint == 0 && flag != BarOptions.CLOCK ? 15 : 16, ink, hint != 0 || flag == BarOptions.CLOCK));
         if (hint != 0) content.addView(label(hint, 13, muted, false));
         fill(row, content);
-        Switch control = new Switch(this);
+        Switch control = toggle();
         control.setMinHeight(dp(48));
         control.setMinWidth(dp(48));
         control.setContentDescription(getString(name));
@@ -274,7 +281,7 @@ public final class SettingsActivity extends Activity {
         ScrollView area = new ScrollView(this);
         area.addView(wrap);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.format).setView(area)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String value = input.getText().toString().trim();
             if (!BarOptions.validFormat(value)) { input.setError(getString(R.string.bad_time)); return; }
@@ -287,30 +294,23 @@ public final class SettingsActivity extends Activity {
         LinearLayout parent = pages[2];
         parent.removeAllViews();
         pins.clear();
-        TextView help = label(R.string.positions_help, 14, muted, false);
-        help.setPadding(dp(8), 0, dp(8), 0);
-        add(parent, help, 14);
+        LinearLayout heading = group(true);
+        TextView help = label(R.string.positions_help, 13, muted, false);
+        help.setPadding(dp(6), 0, 0, 0);
+        fill(heading, help);
         TextView clear = button(R.string.icon_clear);
+        clear.setTextSize(14);
         clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(R.string.reset_positions)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.restore,
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.restore,
                         (d,w) -> saveOptions(new BarOptions(options.flags, options.format, ""))).show());
-        add(parent, clear, 0);
-        java.util.LinkedHashMap<String,String> known = new java.util.LinkedHashMap<>();
-        for (String entry : getResources().getStringArray(R.array.slot_names)) {
-            int index = entry.indexOf('|');
-            known.put(entry.substring(0, index), entry.substring(index + 1));
-        }
-        java.util.LinkedHashMap<String,String> names = new java.util.LinkedHashMap<>();
-        for (String key : SettingsProvider.discovered(this).split(",")) {
-            if (BarOptions.validSlot(key)) names.put(key, known.containsKey(key) ? known.get(key) :
-                    key.startsWith("notification_") ? known.get("notifications") + " " + key.substring(13) : key);
-        }
-        names.putAll(known);
-        for (String key : options.sides.keySet()) if (!names.containsKey(key)) names.put(key, key);
+        heading.addView(clear);
+        add(parent, heading, 0);
+        java.util.Map<String,String> names = new IconNames(this, options).rows;
         LinearLayout box = card(parent);
         for (String key : names.keySet()) {
             LinearLayout row = group(true);
-            row.setMinimumHeight(dp(58));
+            if (box.getChildCount() > 0) divider(box);
+            row.setMinimumHeight(dp(54));
             TextView text = label(0, 15, ink, false);
             text.setText(names.get(key));
             text.setPadding(0, 0, dp(8), 0);
@@ -341,7 +341,18 @@ public final class SettingsActivity extends Activity {
     private void renderSections() {
         for (int i = 0; i < 3; i++) {
             pages[i].setVisibility(i == selected ? View.VISIBLE : View.GONE);
-            styleTab(tabs[i], i == selected);
+            TextView tab = tabs[i];
+            boolean active = i == selected;
+            tab.setSelected(active);
+            tab.setTextColor(active ? accent : muted);
+            tab.setTextSize(16);
+            tab.setTypeface(Typeface.create("sans-serif", active ? Typeface.BOLD : Typeface.NORMAL));
+            tab.setBackground(ripple(Color.TRANSPARENT, 12));
+            GradientDrawable dash = round(active ? accent : Color.TRANSPARENT, 2);
+            dash.setSize(dp(24), dp(3));
+            tab.setCompoundDrawablePadding(dp(5));
+            tab.setCompoundDrawablesWithIntrinsicBounds(null, null, null, dash);
+            tab.setPadding(0, dp(8), 0, 0);
         }
         for (int flag : optionsUi.keySet()) {
             Switch control = optionsUi.get(flag);
@@ -358,14 +369,16 @@ public final class SettingsActivity extends Activity {
                 boolean active = options.sides.getOrDefault(key, BarOptions.AUTO) == i;
                 choices[i].setSelected(active);
                 choices[i].setTextColor(active ? accent : muted);
-                choices[i].setBackground(ripple(active ? soft : Color.TRANSPARENT, 18));
+                GradientDrawable chip = round(active ? soft : Color.TRANSPARENT, 10);
+                choices[i].setBackground(new android.graphics.drawable.InsetDrawable(
+                        chip, dp(1), dp(6), dp(1), dp(6)));
             }
         }
     }
 
     private void palette(LinearLayout parent) {
         LinearLayout box = group(false);
-        box.setBackground(round(surface, 24));
+        box.setBackground(round(surface, 16));
         box.setPadding(dp(10), dp(8), dp(10), dp(12));
         LinearLayout row = group(true);
         row.setPadding(dp(8), 0, 0, 0);
@@ -388,15 +401,15 @@ public final class SettingsActivity extends Activity {
             samples.addView(dot, new LinearLayout.LayoutParams(0, dp(50), 1));
         }
         add(box, samples, 0);
-        add(parent, box, 12);
+        add(parent, box, 9);
     }
 
     private void targets(LinearLayout parent) {
         TextView caption = label(R.string.targets, 14, accent, true);
         caption.setPadding(dp(12), 0, 0, 0);
-        add(parent, caption, 20);
+        add(parent, caption, 14);
         LinearLayout box = group(false);
-        box.setBackground(round(surface, 24));
+        box.setBackground(round(surface, 16));
         box.setPadding(dp(18), dp(4), dp(14), dp(4));
         int[] names = {R.string.wifi, R.string.mobile, R.string.type};
         for (int i = 0; i < names.length; i++) {
@@ -406,7 +419,7 @@ public final class SettingsActivity extends Activity {
             if (i == 1) text.addView(label(R.string.sim, 13, muted, false));
             fill(row, text);
             int flag = 1 << i;
-            Switch toggle = new Switch(this);
+            Switch toggle = toggle();
             toggle.setContentDescription(getString(names[i]));
             toggle.setMinHeight(dp(48));
             toggle.setMinWidth(dp(48));
@@ -415,8 +428,9 @@ public final class SettingsActivity extends Activity {
             });
             switches[i] = toggle;
             row.addView(toggle);
-            row.setMinimumHeight(dp(i == 1 ? 66 : 56));
+            row.setMinimumHeight(dp(i == 1 ? 60 : 52));
             row.setOnClickListener(v -> toggle.toggle());
+            if (i > 0) divider(box);
             add(box, row, 0);
         }
         add(parent, box, 8);
@@ -432,7 +446,7 @@ public final class SettingsActivity extends Activity {
         diagnostic.setOnClickListener(v -> diagnostics());
         fill(row, diagnostic);
         exportButton = button(R.string.export_log);
-        exportButton.setBackground(ripple(soft, 24));
+        exportButton.setBackground(ripple(soft, 14));
         exportButton.setOnClickListener(v -> logDialog());
         fill(row, exportButton);
         add(parent, row, 8);
@@ -457,7 +471,7 @@ public final class SettingsActivity extends Activity {
         scroll.addView(box);
         new AlertDialog.Builder(this).setTitle(R.string.export_log).setView(scroll)
                 .setNeutralButton(R.string.clear_history, (d,w) -> clearHistory())
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.save_file, (d,w) -> {
                     period = ranges.indexOfChild(ranges.findViewById(ranges.getCheckedRadioButtonId()));
                     if (period < 0) period = 2;
@@ -481,7 +495,7 @@ public final class SettingsActivity extends Activity {
 
     private void clearHistory() {
         new AlertDialog.Builder(this).setMessage(R.string.clear_question)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.clear_history, (d,w) -> new Thread(() -> {
                     boolean ok = LogStore.clear(getApplicationContext());
                     runOnUiThread(() -> toast(ok ? R.string.cleared : R.string.clear_error));
@@ -511,34 +525,35 @@ public final class SettingsActivity extends Activity {
                 exportButton.setText(R.string.export_log);
                 exportButton.setEnabled(true);
                 if (path == null) { toast(R.string.export_failed); return; }
-                new AlertDialog.Builder(this).setTitle(R.string.export_done).setMessage(path)
+                new AlertDialog.Builder(this).setTitle(R.string.export_done).setMessage(path.startsWith("Download/") ? "下载目录\n" + path.substring(9) : path)
                         .setPositiveButton(R.string.confirm, null).show();
             });
         }, "ExportModuleLog").start();
     }
 
     private void diagnostics() {
-        String ids = SettingsProvider.discovered(this);
+        String ids = new IconNames(this, options).observed;
         String controls = SettingsProvider.details(this);
-        String details = "VpnIconGreen 2.1-os4.2 · Android " + Build.VERSION.RELEASE
+        String details = getString(R.string.app_name) + " 2.1-os4.3 · Android " + Build.VERSION.RELEASE
                 + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + "\n\n" + (ids.isEmpty() ? getString(R.string.waiting) :
-                        getString(R.string.seen) + "\n" + ids.replace(",", " · "))
-                + "\n\n" + getString(R.string.widgets) + "\n" + (controls.isEmpty() ? "—" : controls.replace(",", " · "));
+                        getString(R.string.seen) + "\n" + ids)
+                + "\n\n" + getString(R.string.detected_count, controls.isEmpty() ? 0 : controls.split(",").length);
         new AlertDialog.Builder(this).setTitle(R.string.diagnostic).setMessage(details)
                 .setPositiveButton(R.string.confirm, null)
-                .setNeutralButton(android.R.string.copy, (d,w) ->
+                .setNeutralButton(R.string.copy, (d,w) ->
                         getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
-                                android.content.ClipData.newPlainText("VpnIconGreen", details))).show();
+                                android.content.ClipData.newPlainText(getString(R.string.app_name), details + "\n"
+                                        + SettingsProvider.discovered(this) + "\n" + controls))).show();
     }
 
     private void guide(LinearLayout parent) {
         LinearLayout row = group(true);
-        row.setPadding(dp(16), dp(14), dp(18), dp(14));
-        row.setBackground(ripple(surface, 22));
+        row.setPadding(dp(16), dp(12), dp(18), dp(12));
+        row.setBackground(ripple(surface, 16));
         LinearLayout text = group(false);
         text.addView(label(R.string.guide, 16, ink, true));
-        text.addView(label(R.string.guide_tip, 13, muted, false));
+        row.setMinimumHeight(dp(54));
         fill(row, text);
         TextView arrow = label(0, 26, accent, false);
         arrow.setText("›");
@@ -560,7 +575,7 @@ public final class SettingsActivity extends Activity {
         wrapper.setPadding(dp(24), dp(10), dp(24), 0);
         add(wrapper, field, 0);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.custom).setView(wrapper)
-                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
+                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
                 save(rules.withColor(night, Rules.parse(field.getText().toString())));
@@ -579,14 +594,12 @@ public final class SettingsActivity extends Activity {
 
     private void render() {
         rendering = true;
-        int foreground = night ? 0xfff2fff9 : 0xff122b23;
-        int secondary = night ? 0xffb3c9c0 : 0xff415e54;
-        example.setBackground(round(night ? 0xff192e27 : 0xffe0efe7, 26));
+        int foreground = night ? 0xfff5f6f8 : 0xff36383b;
+        int secondary = night ? 0xffb1b7c1 : 0xff555d6a;
+        example.setBackground(round(night ? 0xff22252b : 0xffffffff, 16));
         title.setTextColor(foreground);
         simulation.setTextColor(secondary);
-        int highlight = night ? 0xff79dfbc : 0xff006b51;
-        simulation.setThumbTintList(ColorStateList.valueOf(connected ? highlight : secondary));
-        simulation.setTrackTintList(ColorStateList.valueOf((connected ? highlight : secondary) & 0x55ffffff));
+        simulation.setTrackTintList(trackColors(night));
         simulation.setChecked(connected);
         simulation.setText(connected ? R.string.connected : R.string.disconnected);
         renderSections();
@@ -609,7 +622,45 @@ public final class SettingsActivity extends Activity {
     private void styleTab(TextView tab, boolean active) {
         tab.setSelected(active);
         tab.setTextColor(active ? accent : muted);
-        tab.setBackground(ripple(active ? surface : Color.TRANSPARENT, 25));
+        tab.setBackground(ripple(active ? surface : Color.TRANSPARENT, 12));
+    }
+
+    private void divider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(dark ? 0xff303338 : 0xffeceef1);
+        parent.addView(line, MATCH, Math.max(1, Math.round(getResources().getDisplayMetrics().density * .5f)));
+    }
+
+    private ColorStateList trackColors(boolean night) {
+        return new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{night ? 0xff00ab82 : 0xff00896b, night ? 0xff515861 : 0xffc6cbd2});
+    }
+
+    private Switch toggle() {
+        Switch s = new Switch(this);
+        s.setShowText(false);
+        s.setSplitTrack(false);
+        s.setSwitchMinWidth(dp(48));
+        s.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        GradientDrawable track = round(Color.WHITE, 14);
+        track.setSize(dp(48), dp(26));
+        s.setTrackDrawable(track);
+        s.setTrackTintList(trackColors(dark));
+        s.setThumbTintList(null);
+        s.setThumbDrawable(new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override public int getIntrinsicWidth() { return dp(24); }
+            @Override public int getIntrinsicHeight() { return dp(26); }
+            @Override public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect r = getBounds();
+                paint.setColor(Color.WHITE);
+                canvas.drawCircle(r.exactCenterX(), r.exactCenterY(), dp(10), paint);
+            }
+            @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { paint.setColorFilter(f); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        });
+        return s;
     }
 
     private LinearLayout group(boolean horizontal) {
@@ -624,7 +675,8 @@ public final class SettingsActivity extends Activity {
         if (id != 0) text.setText(id);
         text.setTextSize(size);
         text.setTextColor(color);
-        if (bold) text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        text.setIncludeFontPadding(false);
         return text;
     }
 

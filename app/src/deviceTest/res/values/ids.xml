@@ -5,4 +5,9 @@
     <item type="id" name="notification_icon_area"/>
     <item type="id" name="network_type"/>
     <item type="id" name="wifi_icon"/>
+    <item type="drawable" name="stat_sys_signal_4">@android:color/white</item>
+    <item type="drawable" name="stat_sys_signal_5">@android:color/white</item>
+    <item type="drawable" name="stat_sys_signal_2_no_voice">@android:color/white</item>
+    <item type="drawable" name="stat_sys_signal_null">@android:color/white</item>
+    <item type="drawable" name="stat_sys_wifi_signal_4">@android:color/white</item>
 </resources>

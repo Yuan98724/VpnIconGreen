@@ -1,6 +1,6 @@
-# VPN 信号着色 · VpnIconGreen 2.1-os4.2
+# 状态栏助手 · VpnIconGreen 2.1-os4.3
 
-为 Redmi K90 Pro Max 和 HyperOS 4 准备的本地实测版。接续 2.0，版本码 202。沿用原签名的发布包可以覆盖 2.0。请先停用 SimStack 和其他模块中修改同一位置的功能，打开应用，再到 LSPosed 中仅勾选系统界面并重启。
+为 Redmi K90 Pro Max 和 HyperOS 4 准备的本地实测版。版本码 203，沿用项目原签名，可覆盖 2.0 和 2.1-os4.2。界面固定为简体中文。请先停用 SimStack 和其他模块中修改同一位置的功能，打开应用，再到 LSPosed 中仅勾选系统界面并重启。
 
 [安装、日志反馈和真机测试](docs/OS4.md) · [构建与复测](docs/BUILD.md) · [旧版 2.0](https://github.com/Yuan98724/VpnIconGreen/releases/tag/v2.0)
 
@@ -10,7 +10,11 @@
   <img src="docs/icons.png" width="31%" alt="图标左右位置">
 </p>
 
-预览来自 Android 15 模拟器，实际状态栏由系统提供图形和标识。双卡上下排、可互换的收发速率、独立主题颜色、时间格式和左右移动共享一套布局逻辑。系统已经隐藏的标识不会补画。过度拥挤时保留原位置，隐私指示点和系统触控区域维持原状。
+预览来自 Android 15 模拟器，实际状态栏读取系统提供的信号级别和标识。双卡上下排、可互换的收发速率、独立主题颜色、时间格式和左右移动共享一套布局逻辑。系统已经隐藏的标识不会补画。过度拥挤时保留原位置，隐私指示点和系统触控区域维持原状。
+
+## 双卡信号
+
+上排四根圆角柱，下排四个对齐的方点。两行亮格数分别跟随两张卡，换序时只交换数据来源。图形比例参考 [米客加粗上排](https://github.com/MonwF/customiuizer/blob/421c16a0a6f2df759fb8078cfcb1dee456cbbe46/app/src/main/res/drawable/statusbar_signal_1_5_thick.xml) 和 [下排](https://github.com/MonwF/customiuizer/blob/421c16a0a6f2df759fb8078cfcb1dee456cbbe46/app/src/main/res/drawable/statusbar_signal_2_5_thick.xml)（MonwF/customiuizer，GPL-3.0），通过 Canvas 绘制，未打包该项目的资源。识别不到信号级别、无服务或有特殊标识时保留原图。独立且能识别的 Wi-Fi 图标使用圆弧，复合图标由系统绘制。
 
 ## 日志
 

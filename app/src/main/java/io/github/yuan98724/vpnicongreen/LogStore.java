@@ -86,13 +86,13 @@ final class LogStore {
         SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.ROOT);
         BarOptions bar = SettingsProvider.options(c);
         Rules colors = SettingsProvider.local(c);
-        StringBuilder text = new StringBuilder("VpnIconGreen · 模块诊断 / Module diagnostics\n");
-        text.append("Version 2.1-os4.2 (202)\n")
-                .append("Exported ").append(stamp.format(new Date(now))).append('\n')
-                .append("Device ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+        StringBuilder text = new StringBuilder("VpnIconGreen · 模块诊断\n");
+        text.append("版本 2.1-os4.3 (203)\n")
+                .append("导出时间 ").append(stamp.format(new Date(now))).append('\n')
+                .append("设备 ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" · Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
-                .append("Build ").append(Build.DISPLAY).append("\n\n")
-                .append("当前设置 / Current settings\n")
+                .append("系统版本 ").append(Build.DISPLAY).append("\n\n")
+                .append("当前设置\n")
                 .append("stack=").append(bar.has(BarOptions.STACK)).append(" swapSIM=").append(bar.has(BarOptions.INVERT_SIM))
                 .append(" speed=").append(bar.has(BarOptions.SPEED)).append(" downloadFirst=").append(bar.has(BarOptions.DOWN_FIRST))
                 .append(" customClock=").append(bar.has(BarOptions.CLOCK)).append(" tickMs=").append(bar.cadence()).append('\n')
@@ -101,15 +101,14 @@ final class LogStore {
                 .append(" mobile=").append((colors.enabled & Rules.MOBILE) != 0)
                 .append(" type=").append((colors.enabled & Rules.TYPE) != 0)
                 .append(" light=").append(Rules.hex(colors.light)).append(" dark=").append(Rules.hex(colors.dark)).append('\n')
-                .append("positions (1=left, 2=right) ").append(bar.encode()).append('\n')
-                .append("Observed slots ").append(SettingsProvider.discovered(c)).append('\n')
-                .append("Signal IDs ").append(SettingsProvider.details(c)).append("\n\n")
-                .append("系统界面事件 / SystemUI events · ")
-                .append(duration == 0 ? "retained" : (duration / 60000) + " min").append('\n');
+                .append("图标位置（1 为左侧，2 为右侧） ").append(bar.encode()).append('\n')
+                .append("已识别图标 ").append(SettingsProvider.discovered(c)).append('\n')
+                .append("信号控件 ").append(SettingsProvider.details(c)).append("\n\n")
+                .append("系统界面事件 · ")
+                .append(duration == 0 ? "全部记录" : "最近 " + (duration / 60000) + " 分钟").append('\n');
         int count = history(c, duration == 0 ? 0 : now - duration, text, stamp);
-        if (count == 0) text.append("此时段未收到模块事件。请确认作用域并重启，复现后再导出。\n")
-                .append("No module events in the selected interval. Check scope, reboot and reproduce.\n");
-        text.append("Events: ").append(count).append('\n');
+        if (count == 0) text.append("此时段未收到模块事件。请确认作用域并重启，复现后再导出。\n");
+        text.append("事件总数 ").append(count).append('\n');
         return text.toString();
     }
 

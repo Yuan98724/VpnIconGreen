@@ -1,112 +1,165 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VPN Signal Tint</string>
-    <string name="description">Stacked signal and traffic rates, clock formats, icon positions and VPN colors.</string>
-    <string name="restore">Reset</string>
-    <string name="reset_title">Restore defaults?</string>
-    <string name="reset_body">Reset positions, clock format and tints. Restore stacked signal and speed.</string>
-    <string name="preview">Preview</string>
-    <string name="connected">VPN on</string>
-    <string name="disconnected">VPN off</string>
-    <string name="wifi">Wi-Fi and generation</string>
-    <string name="mobile">Mobile signal</string>
-    <string name="type">4G / 5G / 5G-A label</string>
-    <string name="sim">Applies to visible indicators</string>
-    <string name="via_mobile">Cellular</string>
-    <string name="day">Light theme</string>
-    <string name="night">Dark theme</string>
-    <string name="tint">Tint color</string>
-    <string name="targets">Apply tint to</string>
-    <string name="custom">Custom color</string>
-    <string name="hex_hint">Enter six hex digits, e.g. #4CAF50</string>
-    <string name="apply">Apply</string>
-    <string name="guide">Setup guide</string>
-    <string name="guide_tip">Disable competing status bar tweaks first</string>
-    <string name="help">1. Disable SimStack, v1 and overlapping HyperCeiler tweaks.\n\n2. Open this app, then enable VPN Signal Tint for System UI only in LSPosed and reboot.\n\n3. Settings save automatically. Preview controls do not change your network. Moving an icon does not move its touch target.\n\n4. Unsupported labels, tight layouts and single SIMs may retain the original appearance.</string>
-    <string name="confirm">Got it</string>
-    <string name="layout">Layout</string>
-    <string name="colors">VPN tint</string>
-    <string name="places">Icons</string>
-    <string name="stack">Stack SIM signals</string>
-    <string name="stack_help">Keep the native signal artwork</string>
-    <string name="order_sim">Swap SIM rows</string>
-    <string name="speed">Two-line speed</string>
-    <string name="speed_help">Device totals, updated every second</string>
-    <string name="order_speed">Download first</string>
-    <string name="up_first">Upload first</string>
-    <string name="clock">Custom clock</string>
-    <string name="format">Time format</string>
-    <string name="format_help">Try HH:mm:ss or EEE HH:mm</string>
-    <string name="bad_time">Invalid or too long. Check the pattern.</string>
-    <string name="both">Tint both networks</string>
-    <string name="both_help">Off tints only the active network</string>
-    <string name="sim_group">SIM signals</string>
-    <string name="clock_group">Clock</string>
-    <string name="positions_help">Choose a side for each icon. Detected slots appear below. Crowded layouts keep their original positions.</string>
-    <string name="format_now">Preview now</string>
-    <string name="auto">Auto</string>
-    <string name="left">Left</string>
-    <string name="right">Right</string>
-    <string name="icon_clear">Reset positions</string>
-    <string name="slot_found">Detected</string>
-    <string name="swap">Swap rows</string>
-    <string name="sample_tap">Tap to switch sample network</string>
-    <string name="access">Module access</string>
-    <string name="waiting">Waiting for System UI</string>
-    <string name="seen">System icons detected</string>
-    <string name="reset_positions">Restore all default positions?</string>
-    <string name="data">Cellular</string>
+    <string name="app_name">状态栏助手</string>
+    <string name="description">双排信号与网速、自定义时间和图标位置，VPN 连接时为信号和网络标识着色。</string>
+    <string name="cancel">取消</string>
+    <string name="copy">复制详情</string>
+    <string name="unknown_icon">其他图标 %1$d</string>
+    <string name="detected_count">已识别 %1$d 个信号控件</string>
+    <string name="restore">重置</string>
+    <string name="reset_title">恢复默认设置？</string>
+    <string name="reset_body">恢复双排信号和网速，清空图标位置与自定义时间，配色恢复经典绿。</string>
+    <string name="preview">状态栏预览</string>
+    <string name="connected">模拟 VPN</string>
+    <string name="disconnected">模拟 VPN</string>
+    <string name="wifi">Wi-Fi 信号与数字标识</string>
+    <string name="mobile">移动信号</string>
+    <string name="type">4G / 5G / 5G-A 标识</string>
+    <string name="sim">包括双卡信号柱和方点</string>
+    <string name="via_mobile">移动数据</string>
+    <string name="day">浅色模式</string>
+    <string name="night">深色模式</string>
+    <string name="tint">连接后的颜色</string>
+    <string name="targets">跟随 VPN 变色</string>
+    <string name="custom">自定义颜色</string>
+    <string name="hex_hint">输入六位十六进制色值，例如 #4CAF50</string>
+    <string name="apply">应用</string>
+    <string name="guide">如何启用模块</string>
+    <string name="guide_tip">安装与冲突排查</string>
+    <string name="help">1. 停用 SimStack，并关闭米客、西米露中修改相同位置的功能。若装过 1.0 也请停用。\n\n2. 打开本应用，在 LSPosed 启用「状态栏助手」，只勾选系统界面（com.android.systemui），重启手机。\n\n3. 更改设置会自动保存。点按预览可切换 Wi-Fi 和移动网络，模拟 VPN 开关只影响预览。图标位置影响显示，系统触摸区域保持不变。\n\n4. 系统没有显示的制式不会补画。单卡、空间不足或无法识别图标时，部分功能会保留原布局。</string>
+    <string name="confirm">知道了</string>
+    <string name="layout">布局</string>
+    <string name="colors">VPN 变色</string>
+    <string name="places">图标位置</string>
+    <string name="stack">双排移动信号</string>
+    <string name="stack_help">上排信号柱，下排方点</string>
+    <string name="order_sim">互换双卡顺序</string>
+    <string name="speed">双排网速</string>
+    <string name="speed_help">每秒更新上传和下载速度</string>
+    <string name="order_speed">下载速度在上</string>
+    <string name="up_first">上传在上，下载在下</string>
+    <string name="clock">自定义时间</string>
+    <string name="format">时间格式</string>
+    <string name="format_help">例如 HH:mm:ss 或 M月d日 E HH:mm</string>
+    <string name="bad_time">格式无效或过长，请检查字母与引号</string>
+    <string name="both">两种网络同时变色</string>
+    <string name="both_help">关闭后仅当前网络变色</string>
+    <string name="sim_group">双卡信号</string>
+    <string name="clock_group">时间</string>
+    <string name="positions_help">空间不足时保留系统布局</string>
+    <string name="format_now">当前预览</string>
+    <string name="auto">默认</string>
+    <string name="left">左</string>
+    <string name="right">右</string>
+    <string name="icon_clear">恢复位置</string>
+    <string name="slot_found">系统识别</string>
+    <string name="swap">交换上下行</string>
+    <string name="sample_tap">点按切换预览网络</string>
+    <string name="access">模块接入</string>
+    <string name="waiting">尚未收到系统界面上报。请检查模块作用域并重启手机。</string>
+    <string name="seen">曾识别到的系统图标</string>
+    <string name="reset_positions">所有图标将恢复系统默认位置。</string>
+    <string name="data">移动数据</string>
     <string-array name="slot_names">
-        <item>clock|Clock</item>
-        <item>network_speed|Network speed</item>
-        <item>mobile|Mobile signal</item>
+        <item>clock|时间</item>
+        <item>network_speed|网速</item>
+        <item>mobile|移动信号</item>
         <item>wifi|Wi-Fi</item>
-        <item>battery|Battery</item>
-        <item>vpn|VPN key</item>
-        <item>notifications|Notifications</item>
-        <item>bluetooth|Bluetooth</item>
-        <item>alarm_clock|Alarm clock</item>
-        <item>volume|Sound</item>
-        <item>zen|Do not disturb</item>
-        <item>headset|Headset</item>
-        <item>wireless_headset|Wireless headset</item>
-        <item>bluetooth_handsfree_battery|Bluetooth handsfree battery</item>
-        <item>location|Location</item>
-        <item>hotspot|Hotspot</item>
+        <item>battery|电池</item>
+        <item>vpn|VPN 钥匙</item>
+        <item>notifications|通知图标</item>
+        <item>bluetooth|蓝牙</item>
+        <item>alarm_clock|闹钟</item>
+        <item>volume|静音 / 振动</item>
+        <item>zen|勿扰模式</item>
+        <item>headset|有线耳机</item>
+        <item>wireless_headset|无线耳机</item>
+        <item>bluetooth_handsfree_battery|蓝牙电量</item>
+        <item>location|定位</item>
+        <item>hotspot|热点</item>
         <item>nfc|NFC</item>
-        <item>airplane|Airplane</item>
-        <item>hd|HD calling</item>
-        <item>no_sim|No sim</item>
-        <item>slave_wifi|Slave wifi</item>
-        <item>cast|Cast</item>
-        <item>rotate|Rotate</item>
-        <item>data_saver|Data saver</item>
-        <item>ethernet|Ethernet</item>
-        <item>speakerphone|Speakerphone</item>
-        <item>car|Car</item>
-        <item>managed_profile|Managed profile</item>
-        <item>tty|Tty</item>
-        <item>phone|Phone</item>
-        <item>pad|Pad</item>
-        <item>pc|Pc</item>
-        <item>tv|Tv</item>
-        <item>sound_box|Sound box</item>
-        <item>mute|Mute</item>
+        <item>airplane|飞行模式</item>
+        <item>hd|高清通话</item>
+        <item>no_sim|无 SIM 卡</item>
+        <item>slave_wifi|双 Wi-Fi</item>
+        <item>cast|投屏</item>
+        <item>rotate|旋转锁定</item>
+        <item>data_saver|流量节省</item>
+        <item>ethernet|有线网络</item>
+        <item>speakerphone|免提</item>
+        <item>car|车载</item>
+        <item>managed_profile|工作资料</item>
+        <item>tty|TTY</item>
+        <item>phone|手机互联</item>
+        <item>pad|平板</item>
+        <item>pc|电脑</item>
+        <item>tv|电视</item>
+        <item>sound_box|音箱</item>
+        <item>mute|静音</item>
     </string-array>
-    <string name="diagnostic">View compatibility details</string>
-    <string name="widgets">Signal resource names</string>
-    <string name="export_log">Export logs</string>
-    <string name="range_note">Saved to Downloads. Includes device, OS, settings, icon names and selected module events, including VPN transitions. Excludes IP addresses, notifications and other apps’ logs.</string>
-    <string name="export_done">Log saved</string>
-    <string name="export_failed">Could not save the log. Check available storage and try again.</string>
-    <string name="save_file">Save file</string>
-    <string name="clear_history">Clear history</string>
-    <string name="clear_question">Clear stored events? Previously exported files will remain.</string>
-    <string name="cleared">Local history cleared</string>
-    <string name="saving">Saving…</string>
-    <string name="all_events">All retained events</string>
-    <string name="last_ten">Last 10 minutes</string>
-    <string name="last_hour">Last hour</string>
-    <string name="legacy_note">Choose Downloads. The log contains device info, settings, icon names and VPN events.</string>
-    <string name="clear_error">Unable to clear events</string>
+    <string-array name="vendor_slots">
+        <item>battery_indicator|电量指示条</item>
+        <item>connected_display|外接显示器</item>
+        <item>fullscreen_notification_icon_area|全屏通知图标</item>
+        <item>network_speed_separator|网速分隔线</item>
+        <item>battery_saver|省电模式</item>
+        <item>charging|充电</item>
+        <item>wireless_charging|无线充电</item>
+        <item>bluetooth_battery|蓝牙设备电量</item>
+        <item>headphone|耳机</item>
+        <item>screen_record|屏幕录制</item>
+        <item>screenrecord|录屏</item>
+        <item>screen_recording|录屏状态</item>
+        <item>sensor_privacy|传感器隐私</item>
+        <item>mobile_hd|高清通话标识</item>
+        <item>volte|高清语音</item>
+        <item>vowifi|无线网络通话</item>
+        <item>mobile_type|移动网络制式</item>
+        <item>wifi_calling|无线通话</item>
+        <item>satellite|卫星通信</item>
+        <item>gps|卫星定位</item>
+        <item>sync_active|正在同步</item>
+        <item>sync_failing|同步失败</item>
+        <item>ime|输入法</item>
+        <item>nfc_on|近场通信</item>
+        <item>tethering|网络共享</item>
+        <item>usb|USB 连接</item>
+        <item>airplane_mode|飞行模式标识</item>
+        <item>vibrate|振动模式</item>
+        <item>dnd|请勿打扰</item>
+        <item>second_space|手机分身</item>
+        <item>work|工作模式</item>
+        <item>call_strength|通话信号</item>
+        <item>no_calling|无法通话</item>
+        <item>device_controls|设备控制</item>
+        <item>miui_plus|妙享桌面</item>
+        <item>mi_share|小米互传</item>
+        <item>ble_unlock_mode|蓝牙解锁</item>
+        <item>stealth|隐身模式</item>
+        <item>data_connected|数据连接</item>
+        <item>location_status|定位状态</item>
+        <item>smart_dark|智能深色模式</item>
+        <item>bluetooth_handsfree|蓝牙免提</item>
+        <item>mobile_signal|蜂窝信号</item>
+        <item>network_type|网络类型</item>
+        <item>notification_icon_area|通知区域</item>
+        <item>status_bar_notification_icon_area|状态栏通知区</item>
+        <item>alarm_clock_user|用户闹钟</item>
+    </string-array>
+    <string name="diagnostic">适配信息</string>
+    <string name="widgets">信号控件</string>
+    <string name="export_log">导出日志</string>
+    <string name="range_note">导出到系统「下载」目录。文件含机型、系统版本、当前设置、图标名称和所选时段内的模块事件（含 VPN 开关时间）。不含 IP、通知内容或其他应用日志。</string>
+    <string name="export_done">日志已保存</string>
+    <string name="export_failed">未能写入日志，请检查存储空间后重试。</string>
+    <string name="save_file">保存文件</string>
+    <string name="clear_history">清空记录</string>
+    <string name="clear_question">清除应用内的诊断记录？已经导出的文件会保留。</string>
+    <string name="cleared">已清空应用内记录</string>
+    <string name="saving">正在保存…</string>
+    <string name="all_events">全部记录</string>
+    <string name="last_ten">最近 10 分钟</string>
+    <string name="last_hour">最近 1 小时</string>
+    <string name="legacy_note">请选择系统「下载」目录保存。文件含机型、设置、图标名称和 VPN 事件。</string>
+    <string name="clear_error">记录清除失败</string>
 </resources>

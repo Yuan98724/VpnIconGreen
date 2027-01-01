@@ -15,6 +15,7 @@ final class BarSlots {
         final View view;
         final String key;
         final View signal;
+        final SignalGlyph glyph;
         final ArrayList<View> badges = new ArrayList<>();
         boolean hasServiceMarker;
         int x, y, w, h;
@@ -24,8 +25,10 @@ final class BarSlots {
         Item(View v, String key) {
             view = v;
             this.key = key;
-            signal = key.equals("mobile") ? leaf(v, Rules.MOBILE) : null;
-            if (signal != null) collectBadges(v);
+            boolean wifi = key.equals("wifi");
+            signal = key.equals("mobile") ? leaf(v, Rules.MOBILE) : wifi ? wifiLeaf(v) : null;
+            glyph = signal == null ? null : new SignalGlyph(signal, wifi);
+            if (!wifi && signal != null) collectBadges(v);
         }
 
         // Some OS4 builds draw a second "A" or "+" as a separate badge.
@@ -83,6 +86,26 @@ final class BarSlots {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) collectParts(g.getChildAt(i));
         }
+    }
+
+    // Preserve combined glyphs, generation numbers and overlay badges. Only replace
+    // a dedicated Wi-Fi image if no visible sibling shares its drawing area.
+    private static View wifiLeaf(View view) {
+        View v = leaf(view, Rules.WIFI);
+        if (!(v instanceof ImageView) || !id(v).matches("wifi_signal|wifi_icon|wifi_signal_icon|wlan_signal|wifi_strength"))
+            return null;
+        for (View child = v; child != view; ) {
+            if (!(child.getParent() instanceof ViewGroup)) return null;
+            ViewGroup parent = (ViewGroup)child.getParent();
+            for (int j = 0; j < parent.getChildCount(); j++) {
+                View peer = parent.getChildAt(j);
+                if (child != peer && peer.getVisibility() == View.VISIBLE && peer.getAlpha() > 0
+                        && child.getRight() > peer.getLeft() && child.getLeft() < peer.getRight()
+                        && child.getTop() < peer.getBottom() && child.getBottom() > peer.getTop()) return null;
+            }
+            child = parent;
+        }
+        return v;
     }
 
     private static View leaf(View v, int kind) {

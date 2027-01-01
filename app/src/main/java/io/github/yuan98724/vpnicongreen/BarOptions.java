@@ -75,7 +75,7 @@ final class BarOptions {
         if (pattern == null || pattern.trim().isEmpty() || pattern.length() > 40
                 || pattern.contains("\n") || pattern.contains("\r")) return false;
         try {
-            String sample = new SimpleDateFormat(pattern, Locale.getDefault()).format(new Date());
+            String sample = new SimpleDateFormat(pattern, Locale.SIMPLIFIED_CHINESE).format(new Date());
             return !sample.trim().isEmpty() && sample.length() <= 32;
         } catch (IllegalArgumentException e) {
             return false;
@@ -84,7 +84,7 @@ final class BarOptions {
 
     String time(long millis) {
         try {
-            return new SimpleDateFormat(format, Locale.getDefault()).format(new Date(millis));
+            return new SimpleDateFormat(format, Locale.SIMPLIFIED_CHINESE).format(new Date(millis));
         } catch (IllegalArgumentException invalid) {
             return new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(millis));
         }

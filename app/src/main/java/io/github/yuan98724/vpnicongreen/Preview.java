@@ -51,6 +51,7 @@ final class Preview extends FrameLayout {
         second.addView(picture(R.id.mobile_signal, bars2), dp(18), dp(16));
         tray.addView(second);
         wifi = group(R.id.wifi_combo);
+        wifi.setPadding(dp(4), 0, dp(1), 0);
         wifi.addView(picture(R.id.wifi_signal, fan), dp(17), dp(16));
         generation = text(R.id.wifi_standard, "7", 10);
         wifi.addView(generation, dp(7), dp(18));
@@ -80,6 +81,7 @@ final class Preview extends FrameLayout {
 
     void show(Rules rules, BarOptions options, boolean night, boolean connected, int ink, boolean wireless) {
         this.options = options;
+        bars2.strength = wireless ? 4 : 2;
         clock.setTextColor(ink);
         network.setTextColor(ink);
         generation.setTextColor(ink);
@@ -125,12 +127,13 @@ final class Preview extends FrameLayout {
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
-    // Sample glyphs are exclusive to the editor. SystemUI renders the phone's real drawables.
-    private static final class Glyph extends Drawable {
+    // Only the editor supplies sample levels.
+    private static final class Glyph extends Drawable implements SignalGlyph.Sample {
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
         final int type;
-        int ink;
+        int ink, strength = 4;
+        @Override public int bars() { return type == 3 ? 3 : strength; }
         Glyph(int type) { this.type = type; }
         @Override public void draw(Canvas c) {
             c.save();
@@ -145,15 +148,11 @@ final class Preview extends FrameLayout {
                 c.drawLine(15, 9, 15, 12, p);
             } else if (type == 1 || type == 2) {
                 for (int i = 0; i < 4; i++) {
-                    if (type == 2 && i >= 2) p.setAlpha(72);
+                    if (i >= bars()) p.setAlpha(72);
                     c.drawRoundRect(i * 5 + .5f, 12.8f - 4 * i, i * 5 + 4.2f, 17.3f, 1, 1, p);
                 }
             } else if (type == 3) {
-                path.rewind();
-                path.moveTo(10, 17);
-                path.arcTo(-4, 3, 24, 31, 226, 88, false);
-                path.close();
-                c.drawPath(path, p);
+                SignalGlyph.wifi(c, p, path, 10, 9, 20, bars(), ink);
             } else {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(1.3f);

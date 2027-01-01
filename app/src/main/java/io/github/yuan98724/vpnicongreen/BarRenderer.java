@@ -42,12 +42,15 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     private final Map<View, Rect> clips = new IdentityHashMap<>();
     private final ArrayList<Part> plan = new ArrayList<>();
     private final Paint digits = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arrow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint signalPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path wifiPoint = new android.graphics.Path();
     private final Paint filter = new Paint();
     private final int[] origin = new int[2], pos = new int[2];
     private final float dp;
     private boolean dead, dirty = true, layout = true, warned, compact;
-    private String lastLayout = "";
+    private String lastLayout = "", lastSignal = "";
     private String lastSlots = "", up = "↑ —", down = "↓ —", time = "";
     private int route, color = Color.WHITE, defaultSub = -1;
     private Rules palette = Rules.DEFAULTS;
@@ -92,6 +95,8 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         dp = host.getResources().getDisplayMetrics().density;
         digits.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         digits.setTextSize(9 * dp);
+        arrow.setStrokeCap(Paint.Cap.ROUND);
+        arrow.setStrokeWidth(.95f * dp);
         digits.setTextAlign(Paint.Align.RIGHT);
         host.addOnAttachStateChangeListener(this);
         host.getViewTreeObserver().addOnGlobalLayoutListener(this);
@@ -185,6 +190,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             for (Item item : slots.items) {
                 if (item.locate(host, origin, pos)) dirty = true;
                 if (item.showing && item.view.isDirty()) refresh = true;
+                if (options.has(STACK) && item.showing && item.glyph != null && item.glyph.update()) dirty = true;
                 if (clips.containsKey(item.view) && !EMPTY.equals(item.view.getClipBounds())) dirty = true;
                 if (item.showing && item.key.equals("clock") && item.view instanceof TextView) {
                     int current = ((TextView) item.view).getCurrentTextColor();
@@ -243,6 +249,12 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         }
     }
 
+    private static String signalSource(Item item) {
+        if (item.hasServiceMarker) return "special";
+        if (!usable(item.signal)) return "hidden";
+        return item.glyph.source;
+    }
+
     private void rebuild() {
         plan.clear();
         compact = false;
@@ -265,7 +277,13 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         shown.sort(Comparator.comparingInt(i -> i.x));
         data = null;
         boolean stack = options.has(STACK) && sims == 2 && usable(first.signal) && usable(second.signal)
-                && !first.hasServiceMarker && !second.hasServiceMarker;
+                && !first.hasServiceMarker && !second.hasServiceMarker
+                && first.glyph.level >= 0 && second.glyph.level >= 0;
+        if (options.has(STACK) && sims == 2) {
+            String sources = signalSource(first) + "/" + signalSource(second);
+            if (!lastSignal.equals(sources)) Diagnostics.event("dualSource=" + sources);
+            lastSignal = sources;
+        } else lastSignal = "";
         if (stack) {
             int a = first.subscription(), b = second.subscription();
             if (a >= 0 && a == b) stack = false;
@@ -292,7 +310,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         boolean inserted = false;
         if (customClock && clock.view instanceof TextView) {
             TextView nativeClock = (TextView) clock.view;
-            label.setTypeface(nativeClock.getTypeface());
+            label.setTypeface(digits.getTypeface());
             label.setTextSize(Math.max(10 * dp, Math.min(17 * dp, nativeClock.getTextSize())));
         }
         for (Item item : shown) {
@@ -306,7 +324,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 width = label.measureText(time) + 2 * dp;
             } else if (stack && item == first) {
                 type = SIGNALS;
-                width = 19 * dp + labelWidth;
+                width = 20 * dp + labelWidth;
             }
             Part p = new Part(type, item.key, item, type == SIGNALS ? second : null, width, left);
             p.center = item.y + item.h / 2f;
@@ -316,7 +334,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         if (customSpeed) {
             boolean left = left("network_speed", speed == null || isLeft(speed));
             Part rate = new Part(RATE, "network_speed", speed, null,
-                    digits.measureText("↓ 888 M/s") + 2 * dp, left);
+                    digits.measureText("888 M/s") + 10 * dp, left);
             rate.center = baseline;
             int index = left && clock != null && !plan.isEmpty() && plan.get(0).key.equals("clock") ? 1 : 0;
             plan.add(index, rate);
@@ -350,11 +368,11 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         float roomL = gapStart - leftEdge, roomR = rightEdge - gapEnd;
         float scaleL = Math.min(1, roomL / Math.max(1, lw)), scaleR = Math.min(1, roomR / Math.max(1, rw));
         if (scaleL < .72f || scaleR < .72f) {
-            // When one side is crowded, preserve stock positions and keep native signal stacking.
+            // When one side is crowded, preserve stock positions and keep the signal block inside the original pair.
             plan.clear();
             if (stack && Math.abs(first.x - second.x) <= Math.max(first.w, second.w) + dp * 4) {
                 Part p = new Part(SIGNALS, "mobile", first, second,
-                        Math.min(first.w + second.w, 19 * dp + labelWidth), false);
+                        Math.min(first.w + second.w, 20 * dp + labelWidth), false);
                 p.x = Math.min(first.x, second.x) + (first.w + second.w - p.width) / 2;
                 p.center = first.y + first.h / 2f;
                 plan.add(p);
@@ -365,6 +383,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             warned = true;
         } else {
             trace("custom sims=" + sims + " stack=" + stack + " badgePx=" + (int)labelWidth
+                    + " glyph=" + (stack ? "barsDots" : "native")
                     + " speed=" + customSpeed + " clock=" + customClock + " pins=" + options.sides.size());
             compact = true;
             float lx = leftEdge, rx = rightEdge - rw * scaleR + margin * scaleR;
@@ -415,9 +434,8 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     }
 
     private void stack(Canvas c, Part p) {
-        float width = Math.min(p.width, 18 * dp);
+        float width = Math.min(p.width, 18.5f * dp);
         float offset = p.width - width;
-        float row = Math.min(7.3f * dp, Math.min(p.center, host.getHeight() - p.center) - dp);
         if (data != null && offset > dp && labelWidth > 0) {
             float x = 0, factor = (offset - dp) / Math.max(1, badgeWidth());
             for (View v : data.badges) {
@@ -427,14 +445,45 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 x += w;
             }
         }
-        drawScaled(c, p.item.signal, offset, -row - .65f * dp, width, row, tint(Rules.MOBILE));
-        drawScaled(c, p.peer.signal, offset, .65f * dp, width, row, tint(Rules.MOBILE));
+        int tint = tint(Rules.MOBILE);
+        SignalGlyph a = p.item.glyph, b = p.peer.glyph;
+        SignalGlyph.dual(c, signalPaint, offset, width, a.level, b.level,
+                a.ink(tint, color), b.ink(tint, color));
+    }
+
+    private boolean drawWifi(Canvas c, Item item) {
+        if (!options.has(STACK) || item.glyph == null || item.glyph.level < 0
+                || !usable(item.signal) || item.signal.getAlpha() < 1f) return false;
+        View signal = item.signal;
+        signal.getLocationInWindow(pos);
+        float x = pos[0] - origin[0] - item.x;
+        float y = pos[1] - origin[1] - item.y - item.h / 2f;
+        int w = signal.getWidth(), h = signal.getHeight();
+        if (x < 0 || x + w > item.w || w < 12 * dp || h < 10 * dp) return false;
+        if (signal != item.view) {
+            int save = c.save();
+            c.clipOutRect(x, y, x + w, y + h);
+            drawScaled(c, item.view, 0, -item.h / 2f, item.w, item.h, 0);
+            c.restoreToCount(save);
+        }
+        SignalGlyph.wifi(c, signalPaint, wifiPoint, x + w / 2f, y + h / 2f,
+                Math.min(17f * dp, Math.min(w, h * 1.3f)), item.glyph.level, item.glyph.ink(tint(Rules.WIFI), color));
+        return true;
     }
 
     private void line(Canvas c, String value, float x, float cy) {
-        digits.setTextScaleX(1f);
-        digits.setTextScaleX(Math.min(1, x / Math.max(1, digits.measureText(value))));
-        c.drawText(value, x, cy - (digits.ascent() + digits.descent()) / 2, digits);
+        // Draw arrows in a fixed column, independent of the ROM's symbol font.
+        arrow.setColor(color);
+        float direction = value.startsWith("↓") ? 1f : -1f;
+        float tip = cy + direction * 3.1f * dp, tail = cy - direction * 3.1f * dp;
+        float shoulder = tip - direction * 2.1f * dp;
+        c.drawLine(4 * dp, tail, 4 * dp, tip, arrow);
+        c.drawLine(2 * dp, shoulder, 4 * dp, tip, arrow);
+        c.drawLine(6 * dp, shoulder, 4 * dp, tip, arrow);
+        int start = value.length() >= 2 && value.charAt(1) == ' ' ? 2 : 0;
+        float available = Math.max(dp, x - 8 * dp);
+        digits.setTextScaleX(Math.min(1, available / Math.max(1, digits.measureText(value, start, value.length()))));
+        c.drawText(value, start, value.length(), x, cy - (digits.ascent() + digits.descent()) / 2, digits);
         digits.setTextScaleX(1f);
     }
 
@@ -465,6 +514,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                             stack(c, p);
                             break;
                         default:
+                            if (p.key.equals("wifi") && drawWifi(c, p.item)) break;
                             int tint = p.key.equals("wifi") && !(p.item.view instanceof ViewGroup)
                                     ? tint(Rules.WIFI) : p.key.equals("mobile") && !(p.item.view instanceof ViewGroup)
                                     ? tint(Rules.MOBILE) : 0;

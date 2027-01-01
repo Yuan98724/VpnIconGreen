@@ -63,13 +63,17 @@ final class BarDeviceCheck {
         plus = icon(R.id.mobile_special_5g, EXTRA);
         first.addView(plus, dp(5), dp(8));
         signal = icon(R.id.mobile_signal, SIM_A);
+        signal.setTag(R.drawable.stat_sys_signal_4);
         first.addView(signal, dp(17), dp(14));
         tray.addView(first);
         second = row(R.id.mobile_combo);
-        second.addView(icon(R.id.mobile_signal, SIM_B), dp(17), dp(14));
+        ImageView secondary = icon(R.id.mobile_signal, SIM_B);
+        secondary.setTag(R.drawable.stat_sys_signal_5);
+        second.addView(secondary, dp(17), dp(14));
         tray.addView(second);
         wireless = row(R.id.wifi_combo);
         wifi = icon(R.id.wifi_signal, WIFI);
+        wifi.setTag(R.drawable.stat_sys_wifi_signal_4);
         wireless.addView(wifi, dp(14), dp(14));
         wireless.addView(icon(R.id.wifi_standard, GENERATION), dp(6), dp(9));
         tray.addView(wireless);
@@ -145,11 +149,29 @@ final class BarDeviceCheck {
                 break;
             case 7:
                 tray.removeView(extra);
+                options = DEFAULT;
+                break;
+            case 8:
+                signal.setTag(R.drawable.stat_sys_signal_2_no_voice);
+                signal.invalidate();
+                capture();
+                return;
+            case 9:
+                signal.setTag(R.drawable.stat_sys_signal_null);
+                signal.invalidate();
+                capture();
+                return;
+            case 10:
+                signal.setTag(R.drawable.stat_sys_signal_4);
                 options = SAFE;
                 break;
         }
         tracker.update(colors, route, options);
         tracker.tick("↑ 1", "↓ 888 K/s");
+        capture();
+    }
+
+    private void capture() {
         bar.postDelayed(() -> {
             View decor = context.getWindow().getDecorView();
             Bitmap screen = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
@@ -184,6 +206,33 @@ final class BarDeviceCheck {
         return count;
     }
 
+    private int[] columnHeights(Bitmap screen, int color, Rect area) {
+        int[] columns = new int[4];
+        int index = -1;
+        boolean previous = false;
+        for (int x = area.left; x < area.right; x++) {
+            int pixels = 0;
+            for (int y = area.top; y < area.bottom; y++)
+                if (screen.getPixel(posX + x, posY + y) == color) pixels++;
+            if (pixels > 0 && !previous) index++;
+            require(index < 4, "too many columns");
+            if (pixels > 0) columns[index] = Math.max(columns[index], pixels);
+            previous = pixels > 0;
+        }
+        return columns;
+    }
+
+    private void checkShape(Bitmap screen, int upper, Rect a, int lower, Rect b) {
+        int[] bars = columnHeights(screen, upper, a);
+        int[] dots = columnHeights(screen, lower, b);
+        require(bars[0] > 0 && bars[0] < bars[1] && bars[1] < bars[2] && bars[2] < bars[3],
+                "rising bars " + java.util.Arrays.toString(bars));
+        for (int h : dots) require(h > 0 && Math.abs(h - dots[0]) <= 1 && h < bars[0],
+                "four square dots " + java.util.Arrays.toString(dots));
+        require(Math.abs(a.right - b.right) <= 1 && b.top > a.bottom && b.top - a.bottom <= dp(3),
+                "alignment/gap " + a + " " + b);
+    }
+
     private void verify(Bitmap bitmap) {
         int[] pos = new int[2];
         bar.getLocationInWindow(pos);
@@ -198,9 +247,12 @@ final class BarDeviceCheck {
         if (step <= 2 || step == 4) {
             require(!a.isEmpty() && !b.isEmpty() && Math.abs(a.left - b.left) < 3, "stack " + a + " " + b);
             require((a.top < b.top) == (step == 0), "swap");
+            if (step == 0) checkShape(bitmap, SIM_A, a, SIM_B, b);
+            else checkShape(bitmap, SIM_B, b, SIM_A, a);
             require(!mark.isEmpty() && !tag.isEmpty() && mark.right <= a.left, "5G-A after swap " + tag + " " + mark);
         }
         if (step == 0) {
+            require(w.width() > dp(9) && w.height() < dp(13) && !gen.isEmpty(), "Wi-Fi arcs and generation");
             uploadTop = ink(bitmap, true); uploadBottom = ink(bitmap, false);
             require(uploadTop > 0 && uploadBottom > uploadTop, "speed initial " + uploadTop + " " + uploadBottom);
         } else if (step == 1) {
@@ -219,6 +271,13 @@ final class BarDeviceCheck {
             require(extra.getClipBounds() == null && notice.getClipBounds() == null &&
                     !bounds(bitmap, Color.YELLOW).isEmpty(), "safe fallback for crowded status bar");
             require(observed.contains("mobile_special_5g") && observed.contains("wifi_standard"), "signal diagnostic");
+        } else if (step == 7) {
+            checkShape(bitmap, SIM_A, a, SIM_B, b);
+        } else if (step == 8) {
+            int[] bars = columnHeights(bitmap, SIM_A, a);
+            require(bars[1] > 0 && bars[2] == 0 && a.width() < b.width() * .6f, "live weaker signal " + a);
+        } else if (step == 9) {
+            require(!a.isEmpty() && !b.isEmpty() && a.right <= b.left, "no service fallback");
         } else {
             require(a.right <= b.left && !a.isEmpty() && !b.isEmpty(), "stock signal");
             require(first.getClipBounds() == null && second.getClipBounds() == null
@@ -227,7 +286,7 @@ final class BarDeviceCheck {
             bar.postDelayed(() -> {
                 ((ViewGroup)bar.getParent()).removeView(bar);
                 require(first.getClipBounds() == null && tracker.size() == 0, "detach");
-                Log.i("VpnIconGreenTest", "PASS 8 status bar frames, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
+                Log.i("VpnIconGreenTest", "PASS 11 status bar frames, four bars + dots, weak, no service, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
                 context.finish();
             }, 150);
             return;

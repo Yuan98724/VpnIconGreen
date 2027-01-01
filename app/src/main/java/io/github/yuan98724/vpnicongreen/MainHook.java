@@ -19,6 +19,14 @@ public final class MainHook implements IXposedHookLoadPackage {
         if (started || !SYSTEM_UI.equals(app.getPackageName())) return;
         started = true;
         try {
+            SignalGlyph.imageResource = image -> {
+                try { return XposedHelpers.getIntField(image, "mResource"); }
+                catch (Throwable unavailable) {
+                    SignalGlyph.imageResource = null;
+                    Diagnostics.event("imageResource=unsupported");
+                    return 0;
+                }
+            };
             new Monitor(app, icons).start();
             XposedBridge.log("VpnIconGreen 2.1: SystemUI ready");
         } catch (Throwable failure) {

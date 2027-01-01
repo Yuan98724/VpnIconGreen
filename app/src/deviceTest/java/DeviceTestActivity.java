@@ -39,6 +39,16 @@ public final class DeviceTestActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         checkLogStore();
+        for (int i = 0; i <= 5; i++) {
+            check(SignalGlyph.decode("stat_sys_signal_" + i, false) == Math.min(i, 4), "MIUI signal");
+            check(SignalGlyph.decode("stat_sys_signal_" + i + "_no_voice_dark", false)
+                    == Math.min(i, 4), "voice variant");
+        }
+        check(SignalGlyph.decode("stat_sys_signal_null", false) == -1
+                && SignalGlyph.decode("stat_sys_wifi_signal_4", false) == -1
+                && SignalGlyph.decode("stat_sys_wifi_signal_4_tint", true) == 4
+                && SignalGlyph.decode("stat_sys_wifi_signal_4_badge", true) == -1, "special icon fallback");
+        Log.i("VpnIconGreenTest", "PASS resource levels 0-5, no voice, dark, unsupported and Wi-Fi");
         original = SettingsProvider.local(this);
         BarOptions before = SettingsProvider.options(this);
         BarOptions configured = BarOptions.DEFAULT.clock("HH:mm:ss").pin("bluetooth", BarOptions.LEFT)
@@ -51,6 +61,14 @@ public final class DeviceTestActivity extends Activity {
         getContentResolver().call(SettingsProvider.URI, "slots", "wifi,clock|wifi_standard", null);
         check(SettingsProvider.discovered(this).contains("wifi")
                 && SettingsProvider.details(this).equals("wifi_standard"), "resource discovery");
+        getContentResolver().call(SettingsProvider.URI, "slots",
+                "battery_indicator,connected_display,fullscreen_notification_icon_area,notification_3,unmapped_rom_icon", null);
+        IconNames names = new IconNames(this, before);
+        check(names.observed.contains("电量指示条") && names.observed.contains("外接显示器")
+                && names.observed.contains("全屏通知图标") && names.observed.contains("通知图标 3")
+                && names.observed.contains("其他图标") && !names.observed.contains("_"), "Chinese icon names");
+        check(getString(R.string.app_name).equals("状态栏助手"), "Chinese by default");
+        Log.i("VpnIconGreenTest", "PASS Chinese UI, ROM icons, unknown icon fallback");
         getContentResolver().registerContentObserver(SettingsProvider.URI, false, observer);
         SettingsProvider.save(this, test);
         Rules read = SettingsProvider.read(this);
@@ -127,7 +145,7 @@ public final class DeviceTestActivity extends Activity {
             check(recent.contains("fixture=now") && !recent.contains("twentyMinutes"), "ten minutes");
             check(hour.contains("twentyMinutes") && !hour.contains("older"), "hour");
             check(all.contains("fixture=older") && !all.contains("@email") && !all.contains("rotation"), "all events");
-            check(LogStore.clear(this) && LogStore.compose(this,2).contains("Events: 0"), "empty feedback");
+            check(LogStore.clear(this) && LogStore.compose(this,2).contains("事件总数 0"), "empty feedback");
             android.os.HandlerThread thread = new android.os.HandlerThread("TraceFixture");
             thread.start();
             Diagnostics.connect(getApplicationContext(), new Handler(thread.getLooper()));
