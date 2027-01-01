@@ -68,7 +68,24 @@ final class Monitor {
         worker.post(this::init);
     }
 
+    private final BroadcastReceiver battery = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent intent) {
+            int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1);
+            int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            boolean present = intent.getBooleanExtra(android.os.BatteryManager.EXTRA_PRESENT, true);
+            int percent = present && scale > 0 && level >= 0 && level <= scale ? Math.round(level * 100f / scale) : -1;
+            main.post(() -> icons.battery(percent, status == android.os.BatteryManager.BATTERY_STATUS_CHARGING));
+        }
+    };
+
     private void init() {
+        try {
+            IntentFilter power = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            if (Build.VERSION.SDK_INT >= 33)
+                context.registerReceiver(battery, power, null, worker, Context.RECEIVER_NOT_EXPORTED);
+            else context.registerReceiver(battery, power, null, worker);
+        } catch (RuntimeException ignored) { Diagnostics.event("battery=native"); }
         try {
             connectivity = context.getSystemService(ConnectivityManager.class);
             interactive = context.getSystemService(PowerManager.class).isInteractive();

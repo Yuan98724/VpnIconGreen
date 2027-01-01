@@ -87,7 +87,7 @@ final class LogStore {
         BarOptions bar = SettingsProvider.options(c);
         Rules colors = SettingsProvider.local(c);
         StringBuilder text = new StringBuilder("VpnIconGreen · 模块诊断\n");
-        text.append("版本 2.1-os4.3 (203)\n")
+        text.append("版本 2.1-os4.4 (204)\n")
                 .append("导出时间 ").append(stamp.format(new Date(now))).append('\n')
                 .append("设备 ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" · Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
@@ -102,6 +102,7 @@ final class LogStore {
                 .append(" type=").append((colors.enabled & Rules.TYPE) != 0)
                 .append(" light=").append(Rules.hex(colors.light)).append(" dark=").append(Rules.hex(colors.dark)).append('\n')
                 .append("图标位置（1 为左侧，2 为右侧） ").append(bar.encode()).append('\n')
+                .append("圆环电池 ").append(bar.ring()).append("  图标参数 ").append(bar.serializeStyles()).append('\n')
                 .append("已识别图标 ").append(SettingsProvider.discovered(c)).append('\n')
                 .append("信号控件 ").append(SettingsProvider.details(c)).append("\n\n")
                 .append("系统界面事件 · ")

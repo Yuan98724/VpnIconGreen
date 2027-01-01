@@ -91,6 +91,26 @@ public final class RuleTest {
         eq(0, o.pin("a,b",1).side("a,b"));
         eq(0, new BarOptions(255,"bad!", "9wifi,1invalid-name,2,").sides.size());
         eq("HH:mm", new BarOptions(0,"invalid!",null).format);
+        eq(true, new BarOptions(11,"HH:mm","").ring());
+        eq(false, BarOptions.SAFE.ring());
+        BarOptions.Tune slider = BarOptions.Tune.BASE.with(0, -21).with(1, 9).with(2, 125)
+                .with(3, 86).with(4, 6).with(5, 2).with(6, 7).with(7, 0xff345678).with(8, 0xff865432).with(9, 12);
+        BarOptions custom = o.tune("network_speed", slider).tune("battery", slider.with(0, 12))
+                .toggle(BarOptions.STOCK_BATTERY,true).pin("alarm_clock", 2).clock("HH:mm");
+        BarOptions copy = new BarOptions(custom.flags, custom.format, custom.encode(), custom.serializeStyles());
+        for (int i=0;i<10;i++) eq(slider.get(i), copy.style("network_speed").get(i));
+        eq(false, copy.ring());
+        eq(12, copy.style("battery").get(0));
+        eq(-21, copy.style("network_speed").get(0));
+        eq(0, copy.style("mobile").get(0));
+        eq(1, copy.tune("battery",BarOptions.Tune.BASE).styles.size());
+        eq(0, new BarOptions(11,"HH:mm","", "a=b;bad/key=1;mobile=1,2,3,4,5,6,7,8,9,error").styles.size());
+        eq(160, slider.with(0,200).get(0));
+        eq(50, slider.with(2,-5000).get(2));
+        eq(0, slider.with(7,0).get(7));
+        eq(3, slider.with(4,1).get(4));
+        eq(2, slider.with(5,17).get(5));
+        eq(0xff345678, copy.tune("notifications", slider).style("notification_3").get(7));
         BarOptions.Rate rate = new BarOptions.Rate();
         rate.sample(1000,0,100);
         eq("↑ —", rate.up);

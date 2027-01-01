@@ -52,11 +52,14 @@ public final class DeviceTestActivity extends Activity {
         original = SettingsProvider.local(this);
         BarOptions before = SettingsProvider.options(this);
         BarOptions configured = BarOptions.DEFAULT.clock("HH:mm:ss").pin("bluetooth", BarOptions.LEFT)
-                .toggle(BarOptions.DOWN_FIRST, true);
+                .toggle(BarOptions.DOWN_FIRST, true).tune("network_speed",
+                        BarOptions.Tune.BASE.with(BarOptions.Tune.UP, 0xff7d2040).with(BarOptions.Tune.FONT, 85));
         SettingsProvider.saveOptions(this, configured);
         BarOptions loaded = SettingsProvider.snapshot(this).options;
         check(loaded.format.equals("HH:mm:ss") && loaded.has(BarOptions.DOWN_FIRST)
                 && loaded.side("bluetooth") == BarOptions.LEFT, "settings transfer");
+        check(loaded.style("network_speed").get(BarOptions.Tune.UP)==0xff7d2040
+                && loaded.style("network_speed").get(BarOptions.Tune.FONT)==85, "style transfer");
         SettingsProvider.saveOptions(this, before);
         getContentResolver().call(SettingsProvider.URI, "slots", "wifi,clock|wifi_standard", null);
         check(SettingsProvider.discovered(this).contains("wifi")

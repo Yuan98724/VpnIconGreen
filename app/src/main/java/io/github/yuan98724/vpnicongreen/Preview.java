@@ -22,6 +22,24 @@ final class Preview extends FrameLayout {
     private final TextView clock, network, generation;
     private final LinearLayout tray, wifi;
     private final ImageView vpn;
+    private SampleSlot sample;
+
+    // A neutral placeholder when the ROM-specific drawable is not available in this app.
+    public static final class SampleSlot extends ImageView {
+        final String slot;
+        SampleSlot(Context c, String slot) { super(c); this.slot = slot; }
+        public String getSlot() { return slot; }
+    }
+
+    void focusSlot(String slot, int ink) {
+        if (slot.equals("clock") || slot.equals("mobile") || slot.equals("network_speed")
+                || slot.equals("wifi") || slot.equals("vpn") || slot.equals("battery")) return;
+        sample = new SampleSlot(getContext(), slot);
+        sample.setImageResource(slot.equals("bluetooth") ? android.R.drawable.stat_sys_data_bluetooth
+                : slot.equals("alarm_clock") ? android.R.drawable.ic_lock_idle_alarm : android.R.drawable.ic_dialog_info);
+        sample.setColorFilter(ink);
+        tray.addView(sample, 0, new LinearLayout.LayoutParams(dp(14), dp(14)));
+    }
     private final Glyph key = new Glyph(0), bars1 = new Glyph(1), bars2 = new Glyph(2),
             fan = new Glyph(3), battery = new Glyph(4);
     private BarOptions options = BarOptions.DEFAULT;
@@ -61,6 +79,7 @@ final class Preview extends FrameLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        tracker.battery(83, false);
         register(this);
         removeCallbacks(refresh);
         post(refresh);

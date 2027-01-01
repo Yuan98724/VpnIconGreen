@@ -24,6 +24,9 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import static io.github.yuan98724.vpnicongreen.BarOptions.Tune.*;
+import io.github.yuan98724.vpnicongreen.BarOptions.Tune;
+
 public final class SettingsActivity extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -80,11 +83,22 @@ public final class SettingsActivity extends Activity {
         guide(column);
         logActions(column);
         render();
+        if (state != null && state.containsKey("tuneKey")) {
+            String key = state.getString("tuneKey");
+            tune(key, state.getString("tuneTitle"), Tune.parse(state.getString("draft")));
+        }
         if (state != null) scroll.post(() -> scroll.scrollTo(0, state.getInt("offset")));
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        if (editor != null && editor.dialog.isShowing()) {
+            state.putString("tuneKey", editor.key);
+            state.putString("tuneTitle", editor.name);
+            StringBuilder encoded = new StringBuilder();
+            editor.draft.write(encoded);
+            state.putString("draft", encoded.toString());
+        }
         state.putInt("period", period);
         state.putInt("selected", selected);
         state.putBoolean("wireless", wireless);
@@ -190,6 +204,10 @@ public final class SettingsActivity extends Activity {
         LinearLayout rates = card(pages[0]);
         option(rates, BarOptions.SPEED, R.string.speed, R.string.speed_help);
         option(rates, BarOptions.DOWN_FIRST, R.string.order_speed, 0);
+        tuneLink(rates, "network_speed", R.string.speed_style);
+        LinearLayout power = card(pages[0]);
+        option(power, BarOptions.STOCK_BATTERY, R.string.circle_battery, R.string.circle_hint);
+        tuneLink(power, "battery", R.string.battery_style);
         LinearLayout clock = card(pages[0]);
         option(clock, BarOptions.CLOCK, R.string.clock, 0);
         LinearLayout editor = group(true);
@@ -241,7 +259,7 @@ public final class SettingsActivity extends Activity {
         control.setMinWidth(dp(48));
         control.setContentDescription(getString(name));
         control.setOnCheckedChangeListener((v, checked) -> {
-            if (!rendering) saveOptions(options.toggle(flag, checked));
+            if (!rendering) saveOptions(options.toggle(flag, flag == BarOptions.STOCK_BATTERY ? !checked : checked));
         });
         row.addView(control);
         row.setOnClickListener(v -> { if (control.isEnabled()) control.toggle(); });
@@ -312,7 +330,12 @@ public final class SettingsActivity extends Activity {
             if (box.getChildCount() > 0) divider(box);
             row.setMinimumHeight(dp(54));
             TextView text = label(0, 15, ink, false);
-            text.setText(names.get(key));
+            String name = names.get(key);
+            text.setText(name + "   ›");
+            text.setMinHeight(dp(48));
+            text.setGravity(Gravity.CENTER_VERTICAL);
+            text.setBackground(ripple(Color.TRANSPARENT, 8));
+            text.setOnClickListener(v -> tune(key, name, null));
             text.setPadding(0, 0, dp(8), 0);
             fill(row, text);
             TextView[] choices = new TextView[3];
@@ -329,6 +352,253 @@ public final class SettingsActivity extends Activity {
             }
             pins.put(key, choices);
             add(box, row, 0);
+        }
+    }
+
+    private TuneEditor editor;
+
+    private void tuneLink(LinearLayout card, String key, int name) {
+        divider(card);
+        TextView link = button(name);
+        link.setText(getString(name) + "   ›");
+        link.setGravity(Gravity.CENTER_VERTICAL);
+        link.setPadding(0,0,0,0);
+        link.setTextSize(14);
+        link.setOnClickListener(v -> tune(key, getString(name), null));
+        add(card, link, 0);
+    }
+
+    private void tune(String key, String name, Tune initial) {
+        editor = new TuneEditor(key, name, initial == null ? options.style(key) : initial);
+        editor.open();
+    }
+
+    private final class TuneEditor {
+        final String key, name;
+        final boolean rate, battery;
+        Tune draft;
+        final android.app.Dialog dialog = new android.app.Dialog(SettingsActivity.this);
+        final LinearLayout box = group(false), fields = group(false);
+        final Preview sample = new Preview(SettingsActivity.this);
+        final ScrollView area = new ScrollView(SettingsActivity.this);
+
+        TuneEditor(String slot, String title, Tune value) {
+            key = slot;
+            name = title;
+            draft = value;
+            rate = slot.equals("network_speed");
+            battery = slot.equals("battery");
+        }
+
+        void open() {
+            dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            box.setPadding(dp(16), dp(8), dp(16), dp(8));
+            box.setBackground(round(surface, 22));
+            LinearLayout heading = group(true);
+            TextView text = label(0,18,ink,true);
+            text.setText(name);
+            fill(heading, text);
+            TextView reset = button(0);
+            reset.setText("还原此项");
+            reset.setTextSize(14);
+            reset.setOnClickListener(v -> { draft = BASE; controls(); refresh(); });
+            heading.addView(reset);
+            add(box, heading, 0);
+            sample.setMinimumHeight(dp(54));
+            sample.setBackground(round(paper, 13));
+            sample.setPadding(dp(6),0,dp(6),0);
+            sample.focusSlot(key, ink);
+            add(box, sample, 4);
+            controls();
+            area.addView(fields, MATCH, WRAP);
+            area.setVerticalScrollBarEnabled(false);
+            box.addView(area, new LinearLayout.LayoutParams(MATCH,0,1));
+            LinearLayout actions = group(true);
+            TextView cancel = button(R.string.cancel);
+            cancel.setTextColor(muted);
+            cancel.setOnClickListener(v -> dialog.dismiss());
+            fill(actions, cancel);
+            TextView apply = button(R.string.apply);
+            apply.setBackground(ripple(soft, 15));
+            apply.setOnClickListener(v -> {
+                saveOptions(options.tune(key, draft));
+                dialog.dismiss();
+            });
+            fill(actions, apply);
+            add(box, actions, 6);
+            dialog.setContentView(box);
+            dialog.setOnDismissListener(d -> { if (editor == this) editor = null; });
+            android.view.Window window = dialog.getWindow();
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            android.util.DisplayMetrics size = getResources().getDisplayMetrics();
+            int width = Math.min(size.widthPixels - dp(24), dp(500));
+            int height = Math.min(size.heightPixels - dp(88), dp(rate ? 782 : 715));
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Rect bounds = getWindowManager().getCurrentWindowMetrics().getBounds();
+                width = Math.min(width, bounds.width() - dp(24));
+                height = Math.min(height, bounds.height() - dp(88));
+            }
+            window.setLayout(Math.max(dp(180), width), Math.max(dp(200), height));
+            dialog.show();
+            refresh();
+        }
+
+        void controls() {
+            fields.removeAllViews();
+            String[] modes = rate ? new String[]{"三角", "箭头", "无符号"}
+                    : battery ? new String[]{"标准环","细环","粗环"} : new String[]{"标准","淡显","突出"};
+            LinearLayout style = group(true);
+            style.setBackground(round(paper, 12));
+            TextView[] labels = new TextView[3];
+            for (int i=0; i<modes.length; i++) {
+                int mode = i;
+                TextView choice = button(0);
+                choice.setText(modes[i]);
+                choice.setTextSize(14);
+                choice.setPadding(0,0,0,0);
+                choice.setOnClickListener(v -> {
+                    draft = draft.with(LOOK, mode);
+                    for (int j=0; j<labels.length; j++) styleTab(labels[j],j==mode);
+                    refresh();
+                });
+                labels[i] = choice;
+                styleTab(choice, i==draft.get(LOOK));
+                fill(style, choice);
+            }
+            add(fields, style, 12);
+            if (rate) {
+                colorRow(UP, "上传颜色");
+                colorRow(DOWN, "下载颜色");
+            }
+            if (rate || battery || key.equals("clock") || key.equals("wifi") || key.equals("mobile")) {
+                slider(FONT, rate ? "网速字号" : battery ? "电量字号" : key.equals("clock") ? "时间字号" : "标识字号",55,165);
+                slider(WEIGHT, "字重", 3,9);
+            }
+            if (rate) slider(GAP, "上下行距", -15,35);
+            slider(SIZE,"图标大小",50,180);
+            slider(ORDER,"排列顺序",-50,50);
+            slider(X,"水平偏移",-160,160);
+            slider(Y,"垂直偏移",-16,16);
+            if (!rate && !battery && !key.equals("clock") && !key.equals("wifi") && !key.equals("mobile")) {
+                slider(FONT,"文字字号",55,165);
+                slider(WEIGHT,"字重",3,9);
+                note("字号和字重对独立文字生效。纯图形请调图标大小。");
+            }
+            if ((rate && !options.has(BarOptions.SPEED)) || (battery && !options.ring()))
+                note("预览已临时开启此功能，使用时请在布局页打开对应开关。");
+            if (!rate && !battery && !key.equals("clock") && !key.equals("wifi") && !key.equals("mobile") && !key.equals("vpn"))
+                note("这里用示意图标预览，手机上保留系统图形。");
+            note("顺序每调一格移动一位。偏移过大可能重叠，可点「还原此项」。");
+        }
+
+        void note(String message) {
+            TextView hint = label(0,12,muted,false);
+            hint.setText(message);
+            add(fields,hint,6);
+        }
+
+        void refresh() {
+            BarOptions current = options.tune(key, draft);
+            if (rate) current = current.toggle(BarOptions.SPEED,true);
+            if (battery) current = current.toggle(BarOptions.STOCK_BATTERY,false);
+            sample.show(rules, current, dark, key.equals("vpn") || connected, ink, true);
+        }
+
+        String value(int index) {
+            int n = draft.get(index);
+            if (index == WEIGHT) return Integer.toString(n*100);
+            if (index == FONT && rate) return String.format(java.util.Locale.ROOT,"%.1f dp", n*.075f);
+            if (index == SIZE || index == FONT) return n + "%";
+            if (index == GAP) return String.format(java.util.Locale.ROOT,"%+.1f dp", n*.1f);
+            return (n>0 ? "+" : "") + n + (index == ORDER ? "" : " dp");
+        }
+
+        void slider(int index, String caption, int low, int high) {
+            LinearLayout heading = group(true);
+            TextView title = label(0,14,ink,false);
+            title.setText(caption);
+            fill(heading,title);
+            TextView count = label(0,14,accent,true);
+            count.setText(value(index));
+            heading.addView(count);
+            add(fields, heading, 8);
+            LinearLayout controls = group(true);
+            android.widget.SeekBar bar = new android.widget.SeekBar(SettingsActivity.this);
+            bar.setContentDescription(caption);
+            bar.setMax(high-low);
+            bar.setProgress(draft.get(index)-low);
+            bar.setProgressTintList(ColorStateList.valueOf(accent));
+            bar.setThumbTintList(ColorStateList.valueOf(accent));
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onStartTrackingTouch(android.widget.SeekBar s) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar s) {}
+                @Override public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
+                    draft = draft.with(index,p+low);
+                    count.setText(value(index));
+                    refresh();
+                }
+            });
+            for (int delta : new int[]{-1,1}) {
+                TextView step = button(0);
+                step.setText(delta == -1 ? "−" : "+");
+                step.setTextSize(18);
+                step.setContentDescription(caption + (delta < 0 ? "减小" : "增大"));
+                step.setOnClickListener(v -> bar.setProgress(bar.getProgress()+delta));
+                controls.addView(step, dp(48), dp(48));
+                if (delta == -1) controls.addView(bar, new LinearLayout.LayoutParams(0,dp(48),1));
+            }
+            add(fields, controls, 0);
+        }
+
+        void colorRow(int index, String caption) {
+            TextView row = button(0);
+            row.setPadding(0,0,0,0);
+            row.setTextSize(14);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            Runnable paint = () -> {
+                int rgb = draft.get(index);
+                GradientDrawable dot = round(rgb == 0 ? ink : rgb,10);
+                dot.setSize(dp(16),dp(16));
+                dot.setStroke(dp(1), muted);
+                row.setCompoundDrawablesWithIntrinsicBounds(dot,null,null,null);
+                row.setCompoundDrawablePadding(dp(10));
+                row.setText(caption + "     " + (rgb == 0 ? "跟随系统" : Rules.hex(rgb)) + "  ›");
+            };
+            paint.run();
+            row.setOnClickListener(v -> {
+                LinearLayout picker = group(false);
+                picker.setPadding(dp(18),dp(8),dp(18),0);
+                EditText field = new EditText(SettingsActivity.this);
+                field.setSingleLine();
+                field.setHint("#RRGGBB");
+                field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
+                if (draft.get(index)!=0) field.setText(Rules.hex(draft.get(index)));
+                field.selectAll();
+                add(picker,field,0);
+                LinearLayout colors = group(true);
+                for (int i=0; i<PALETTE.length; i++) {
+                    if (i==3 && getResources().getConfiguration().screenWidthDp<400) {
+                        add(picker,colors,4);
+                        colors=group(true);
+                    }
+                    int rgb = PALETTE[i];
+                    Swatch chip = new Swatch(SettingsActivity.this,rgb,ink);
+                    chip.setOnClickListener(v2 -> field.setText(Rules.hex(rgb)));
+                    colors.addView(chip,new LinearLayout.LayoutParams(0,dp(48),1));
+                }
+                add(picker,colors,4);
+                AlertDialog color = new AlertDialog.Builder(SettingsActivity.this).setTitle(caption)
+                        .setView(picker).setNeutralButton("跟随系统",(d,w) -> {
+                            draft = draft.with(index,0); paint.run(); refresh();
+                        }).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.apply,null).show();
+                color.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v2 -> {
+                    try {
+                        draft = draft.with(index,Rules.parse(field.getText().toString()));
+                        paint.run(); refresh(); color.dismiss();
+                    } catch (IllegalArgumentException bad) { field.setError(getString(R.string.hex_hint)); }
+                });
+            });
+            add(fields,row,0);
         }
     }
 
@@ -356,7 +626,7 @@ public final class SettingsActivity extends Activity {
         }
         for (int flag : optionsUi.keySet()) {
             Switch control = optionsUi.get(flag);
-            control.setChecked(options.has(flag));
+            control.setChecked(flag == BarOptions.STOCK_BATTERY ? options.ring() : options.has(flag));
             boolean enabled = (flag != BarOptions.INVERT_SIM || options.has(BarOptions.STACK))
                     && (flag != BarOptions.DOWN_FIRST || options.has(BarOptions.SPEED));
             control.setEnabled(enabled);
@@ -534,7 +804,7 @@ public final class SettingsActivity extends Activity {
     private void diagnostics() {
         String ids = new IconNames(this, options).observed;
         String controls = SettingsProvider.details(this);
-        String details = getString(R.string.app_name) + " 2.1-os4.3 · Android " + Build.VERSION.RELEASE
+        String details = getString(R.string.app_name) + " 2.1-os4.4 · Android " + Build.VERSION.RELEASE
                 + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + "\n\n" + (ids.isEmpty() ? getString(R.string.waiting) :
                         getString(R.string.seen) + "\n" + ids)

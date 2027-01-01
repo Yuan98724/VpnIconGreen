@@ -10,4 +10,6 @@
     <item type="drawable" name="stat_sys_signal_2_no_voice">@android:color/white</item>
     <item type="drawable" name="stat_sys_signal_null">@android:color/white</item>
     <item type="drawable" name="stat_sys_wifi_signal_4">@android:color/white</item>
+    <item type="id" name="keyguard_status_bar"/>
+    <item type="id" name="control_center_header"/>
 </resources>

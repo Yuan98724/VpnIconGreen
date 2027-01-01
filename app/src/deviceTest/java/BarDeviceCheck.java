@@ -33,6 +33,11 @@ final class BarDeviceCheck {
     private int posX, posY, step, uploadTop, uploadBottom;
     private BarOptions options = DEFAULT;
     private String observed = "";
+    private static final int TX = 0xffec176e, RX = 0xff237adc;
+    private static final int STOCK_CELL = 0xff52629d;
+    private Rect unchanged;
+    private ImageView nativeBattery;
+    private TextView clock;
 
     BarDeviceCheck(Activity c) {
         context = c;
@@ -52,7 +57,7 @@ final class BarDeviceCheck {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, dp(32), Gravity.LEFT | Gravity.CENTER_VERTICAL);
         params.leftMargin = dp(55);
         bar.addView(left, params);
-        TextView clock = text(R.id.clock, "09:41", Color.WHITE);
+        clock = text(R.id.clock, "09:41", Color.WHITE);
         bar.addView(clock, new FrameLayout.LayoutParams(dp(49), dp(22), Gravity.LEFT | Gravity.CENTER_VERTICAL));
         tray = row(R.id.system_icons);
         bar.addView(tray, new FrameLayout.LayoutParams(-2, dp(28), Gravity.RIGHT | Gravity.CENTER_VERTICAL));
@@ -77,7 +82,8 @@ final class BarDeviceCheck {
         wireless.addView(wifi, dp(14), dp(14));
         wireless.addView(icon(R.id.wifi_standard, GENERATION), dp(6), dp(9));
         tray.addView(wireless);
-        tray.addView(icon(R.id.battery, Color.GRAY), dp(20), dp(14));
+        nativeBattery = icon(R.id.battery, STOCK_CELL);
+        tray.addView(nativeBattery, dp(20), dp(14));
         tracker.reporter = value -> observed = value;
         context.setContentView(screen);
         bar.post(() -> {
@@ -118,6 +124,14 @@ final class BarDeviceCheck {
         text.setTextSize(11);
         text.setGravity(Gravity.CENTER);
         return text;
+    }
+
+    private void changeHost(int id, int height) {
+        ViewGroup parent = (ViewGroup)bar.getParent();
+        parent.removeView(bar);
+        bar.setId(id);
+        parent.addView(bar, new FrameLayout.LayoutParams(-1, dp(height), Gravity.CENTER));
+        register(bar);
     }
 
     private void run() {
@@ -163,6 +177,40 @@ final class BarDeviceCheck {
                 return;
             case 10:
                 signal.setTag(R.drawable.stat_sys_signal_4);
+                tracker.battery(83, false);
+                options = DEFAULT.tune("network_speed", Tune.BASE.with(Tune.UP,TX).with(Tune.DOWN,RX)
+                        .with(Tune.FONT,110).with(Tune.WEIGHT,7));
+                break;
+            case 11:
+                tracker.battery(100, false);
+                options = options.toggle(DOWN_FIRST,true)
+                    .tune("mobile",Tune.BASE.with(Tune.SIZE,120).with(Tune.Y,-4).with(Tune.X,-8));
+                break;
+            case 12:
+                tracker.battery(1, false);
+                options = options.tune("mobile",Tune.BASE).tune("wifi",Tune.BASE.with(Tune.ORDER,1));
+                break;
+            case 13:
+                tracker.battery(48, true);
+                options = options.tune("wifi",Tune.BASE);
+                changeHost(R.id.keyguard_status_bar, 52);
+                break;
+            case 14:
+                tracker.battery(73, false);
+                clock.setVisibility(View.GONE);
+                changeHost(R.id.control_center_header, 130);
+                break;
+            case 15:
+                route = Rules.VPN;
+                break;
+            case 16:
+                changeHost(R.id.status_bar_contents, 42);
+                clock.setVisibility(View.VISIBLE);
+                tracker.battery(-1, false);
+                options = DEFAULT;
+                break;
+            case 17:
+                tracker.battery(80,false);
                 options = SAFE;
                 break;
         }
@@ -180,7 +228,7 @@ final class BarDeviceCheck {
                 verify(screen);
                 screen.recycle();
             }, bar.getHandler());
-        }, 275);
+        }, 250);
     }
 
     private void require(boolean condition, String msg) {
@@ -249,10 +297,12 @@ final class BarDeviceCheck {
             require((a.top < b.top) == (step == 0), "swap");
             if (step == 0) checkShape(bitmap, SIM_A, a, SIM_B, b);
             else checkShape(bitmap, SIM_B, b, SIM_A, a);
-            require(!mark.isEmpty() && !tag.isEmpty() && mark.right <= a.left, "5G-A after swap " + tag + " " + mark);
+            require(!mark.isEmpty() && !tag.isEmpty() && mark.right < a.centerX()+dp(3)
+                    && tag.top < Math.min(a.top, b.top) && mark.left >= tag.left, "5G-A upper-left after swap " + tag + " " + mark);
         }
         if (step == 0) {
-            require(w.width() > dp(9) && w.height() < dp(13) && !gen.isEmpty(), "Wi-Fi arcs and generation");
+            require(w.width() > dp(9) && w.height() <= dp(14) && !gen.isEmpty()
+                    && gen.centerX() < w.centerX() && gen.centerY()>w.centerY(), "Wi-Fi arcs and generation");
             uploadTop = ink(bitmap, true); uploadBottom = ink(bitmap, false);
             require(uploadTop > 0 && uploadBottom > uploadTop, "speed initial " + uploadTop + " " + uploadBottom);
         } else if (step == 1) {
@@ -278,6 +328,34 @@ final class BarDeviceCheck {
             require(bars[1] > 0 && bars[2] == 0 && a.width() < b.width() * .6f, "live weaker signal " + a);
         } else if (step == 9) {
             require(!a.isEmpty() && !b.isEmpty() && a.right <= b.left, "no service fallback");
+        } else if (step >= 10 && step <= 14) {
+            Rect up = bounds(bitmap, TX), down = bounds(bitmap, RX);
+            require(!up.isEmpty() && !down.isEmpty() && (up.top < down.top) == (step==10), "rate color/order " + up + " " + down);
+            if (step==10) Log.i("VpnIconGreenTest", "gray pixels away from stock battery=" + bounds(bitmap,Color.GRAY)
+                    + " original battery=" + bounds(bitmap,STOCK_CELL));
+            require(bounds(bitmap,STOCK_CELL).isEmpty() && nativeBattery.getClipBounds()!=null
+                    && nativeBattery.getClipBounds().isEmpty(), "native battery duplicate");
+            require(!tag.isEmpty() && !gen.isEmpty(), "missing generation on host " + step);
+            if (step==10) unchanged = a;
+            if (step==11) {
+                require(a.width()>unchanged.width() && a.top<unchanged.top && a.left<unchanged.left,"scale and offset");
+                // Fully charged ring and numeral must both leave ink on the right.
+                int edge=0, digit=0;
+                for (int y=0;y<bar.getHeight();y++) for (int x=bar.getWidth()-dp(25);x<bar.getWidth()-dp(4);x++) {
+                    if (bitmap.getPixel(x+posX,y+posY) != Color.WHITE) continue;
+                    if (Math.abs(y-bar.getHeight()/2)>dp(7)) edge++;
+                    else if (Math.abs(x-bar.getWidth()+dp(14))<dp(6)) digit++;
+                }
+                require(edge>0 && digit>0, "ring 100 and center digits " + edge + "/" + digit);
+            }
+            if (step==12) require(!bounds(bitmap,0xffef5253).isEmpty() && w.right > bar.getWidth()-dp(10),"1 percent and order");
+            if (step==13) require(!bounds(bitmap,0xff20bd7c).isEmpty(), "keyguard charging ring");
+            if (step==13 || step==14) checkShape(bitmap,SIM_A,a,SIM_B,b);
+        } else if (step == 15) {
+            require(a.isEmpty() && w.isEmpty() && tag.isEmpty() && gen.isEmpty()
+                    && !bounds(bitmap,VPN).isEmpty(), "control center VPN");
+        } else if (step == 16) {
+            require(!bounds(bitmap,STOCK_CELL).isEmpty(), "unknown battery fallback");
         } else {
             require(a.right <= b.left && !a.isEmpty() && !b.isEmpty(), "stock signal");
             require(first.getClipBounds() == null && second.getClipBounds() == null
@@ -286,7 +364,7 @@ final class BarDeviceCheck {
             bar.postDelayed(() -> {
                 ((ViewGroup)bar.getParent()).removeView(bar);
                 require(first.getClipBounds() == null && tracker.size() == 0, "detach");
-                Log.i("VpnIconGreenTest", "PASS 11 status bar frames, four bars + dots, weak, no service, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
+                Log.i("VpnIconGreenTest", "PASS 18 status bar frames, ring 1/83/100/charging, colors, offsets, keyguard, control center, four bars + dots, weak, no service, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
                 context.finish();
             }, 150);
             return;

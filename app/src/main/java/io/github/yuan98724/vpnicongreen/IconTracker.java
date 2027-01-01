@@ -33,8 +33,22 @@ final class IconTracker implements View.OnAttachStateChangeListener {
             if (reporter != null) reporter.accept(slots);
         });
         bars.put(root, new java.lang.ref.WeakReference<>(bar));
+        bar.battery(percent, charging);
         bar.configure(options, rules, route);
         bar.tick(up, down);
+    }
+
+    private int percent = -1;
+    private boolean charging;
+
+    void battery(int level, boolean plugged) {
+        if (percent == level && charging == plugged) return;
+        percent = level;
+        charging = plugged;
+        for (java.lang.ref.WeakReference<BarRenderer> ref : bars.values()) {
+            BarRenderer bar = ref.get();
+            if (bar != null) bar.battery(level, plugged);
+        }
     }
 
     void tick(String up, String down) {
@@ -78,6 +92,10 @@ final class IconTracker implements View.OnAttachStateChangeListener {
         View parent = v;
         for (int i = 0; i < 12 && parent.getParent() instanceof View; i++) {
             parent = (View) parent.getParent();
+            if (parent instanceof ViewGroup && bars.containsKey((ViewGroup)parent)) {
+                path.append("system_icons ");
+                break;
+            }
             path.append(id(parent)).append(' ');
             if (parent.getClass().getSimpleName().endsWith("StatusIconContainer")) path.append("statusiconcontainer ");
         }

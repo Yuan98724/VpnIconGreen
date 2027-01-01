@@ -21,6 +21,7 @@ final class IconNames {
         }
         TreeSet<String> all = new TreeSet<>(discovered);
         all.addAll(options.sides.keySet());
+        all.addAll(options.styles.keySet());
         int index = 0;
         for (String key : all) {
             if (!labels.containsKey(key)) {
@@ -34,8 +35,8 @@ final class IconNames {
         for (String key : defaults.keySet()) if (discovered.contains(key)) rows.put(key, labels.get(key));
         for (String key : discovered) rows.put(key, labels.get(key));
         observed = String.join("、", rows.values());
-        for (String key : options.sides.keySet()) rows.put(key, labels.get(key));
         rows.putAll(defaults);
+        for (String key : all) rows.put(key, labels.get(key));
     }
 
     private void read(Context c, int array) {

@@ -11,7 +11,7 @@ import android.net.Uri;
 /** Settings are read-only to SystemUI. The host reports resource names and bounded module diagnostics. */
 public final class SettingsProvider extends ContentProvider {
     static final Uri URI = Uri.parse("content://io.github.yuan98724.vpnicongreen.settings/colors");
-    private static final String[] COLUMNS = {"light", "dark", "enabled", "features", "clock", "sides"};
+    private static final String[] COLUMNS = {"light", "dark", "enabled", "features", "clock", "sides", "styles"};
 
     private static SharedPreferences prefs(Context context) {
         return context.createDeviceProtectedStorageContext().getSharedPreferences("appearance", Context.MODE_PRIVATE);
@@ -26,12 +26,12 @@ public final class SettingsProvider extends ContentProvider {
     static BarOptions options(Context c) {
         SharedPreferences p = prefs(c);
         return new BarOptions(p.getInt("features", BarOptions.DEFAULT.flags),
-                p.getString("clock", "HH:mm"), p.getString("sides", ""));
+                p.getString("clock", "HH:mm"), p.getString("sides", ""), p.getString("styles", ""));
     }
 
     static void saveOptions(Context c, BarOptions options) {
         prefs(c).edit().putInt("features", options.flags).putString("clock", options.format)
-                .putString("sides", options.encode()).apply();
+                .putString("sides", options.encode()).putString("styles", options.serializeStyles()).apply();
         c.getContentResolver().notifyChange(URI, null, 0);
     }
 
@@ -41,7 +41,7 @@ public final class SettingsProvider extends ContentProvider {
         Snapshot(Cursor row) {
             colors = new Rules(row.getInt(0), row.getInt(1), row.getInt(2));
             options = row.getColumnCount() < 6 ? BarOptions.SAFE :
-                    new BarOptions(row.getInt(3), row.getString(4), row.getString(5));
+                    new BarOptions(row.getInt(3), row.getString(4), row.getString(5), row.getColumnCount() < 7 ? "" : row.getString(6));
         }
     }
 
@@ -96,7 +96,7 @@ public final class SettingsProvider extends ContentProvider {
         Rules rules = local(getContext());
         BarOptions bar = options(getContext());
         MatrixCursor result = new MatrixCursor(COLUMNS, 1);
-        result.addRow(new Object[]{rules.light, rules.dark, rules.enabled, bar.flags, bar.format, bar.encode()});
+        result.addRow(new Object[]{rules.light, rules.dark, rules.enabled, bar.flags, bar.format, bar.encode(), bar.serializeStyles()});
         return result;
     }
 

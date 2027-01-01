@@ -14,7 +14,7 @@ final class BarSlots {
     static final class Item {
         final View view;
         final String key;
-        final View signal;
+        final View signal, generation;
         final SignalGlyph glyph;
         final ArrayList<View> badges = new ArrayList<>();
         boolean hasServiceMarker;
@@ -26,7 +26,11 @@ final class BarSlots {
             view = v;
             this.key = key;
             boolean wifi = key.equals("wifi");
-            signal = key.equals("mobile") ? leaf(v, Rules.MOBILE) : wifi ? wifiLeaf(v) : null;
+            View badge = wifi ? wirelessPart(v, true) : null;
+            View radio = wifi ? wirelessPart(v, false) : null;
+            boolean pair = badge != null && radio != null && pairOnly(v, radio, badge);
+            generation = pair ? badge : null;
+            signal = key.equals("mobile") ? leaf(v, Rules.MOBILE) : pair ? radio : wifi ? wifiLeaf(v) : null;
             glyph = signal == null ? null : new SignalGlyph(signal, wifi);
             if (!wifi && signal != null) collectBadges(v);
         }
@@ -86,6 +90,38 @@ final class BarSlots {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) collectParts(g.getChildAt(i));
         }
+    }
+
+    private static View wirelessPart(View v, boolean number) {
+        if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0) return null;
+        if (v instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup)v;
+            for (int i=0; i<parent.getChildCount(); i++) {
+                View part = wirelessPart(parent.getChildAt(i), number);
+                if (part != null) return part;
+            }
+            return null;
+        }
+        if (v instanceof ImageView && ((ImageView)v).getDrawable() == null) return null;
+        if (v instanceof TextView && ((TextView)v).length() == 0) return null;
+        String name = id(v);
+        if (Rules.icon(name, "system_icons") != Rules.WIFI) return null;
+        boolean digit = name.contains("standard") || name.contains("generation") || name.contains("number")
+                || name.equals("wifi_type") || name.equals("wifi_version") || name.equals("wifi_badge");
+        return digit == number && (number || v instanceof ImageView) ? v : null;
+    }
+
+    private static boolean pairOnly(View v, View radio, View number) {
+        if (v == radio || v == number || v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0) return true;
+        if (v instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup)v;
+            for (int i=0; i<parent.getChildCount(); i++)
+                if (!pairOnly(parent.getChildAt(i),radio,number)) return false;
+            return true;
+        }
+        return v.getWidth() == 0 || v.getHeight() == 0
+                || (v instanceof ImageView && ((ImageView)v).getDrawable() == null)
+                || (v instanceof TextView && ((TextView)v).length()==0);
     }
 
     // Preserve combined glyphs, generation numbers and overlay badges. Only replace
@@ -150,23 +186,32 @@ final class BarSlots {
         if (key.equals("mobile") || key.equals("wifi")) collectParts(v);
     }
 
-    void inspect(ViewGroup host) {
+    private int context;
+
+    void inspect(ViewGroup host, int context) {
+        this.context = context;
         items.clear(); names.clear(); parts.clear(); notifications = 0;
-        for (int i = 0; i < host.getChildCount(); i++) walk(host.getChildAt(i), false, false, 0);
+        for (int i = 0; i < host.getChildCount(); i++) walk(host.getChildAt(i), context == 4, false, 0);
     }
 
     private void walk(View v, boolean tray, boolean notices, int depth) {
         if (depth > 18) return;
         String name = id(v);
         String cls = v.getClass().getSimpleName();
+        if (context != 1 && (name.contains("qs_tile") || name.contains("brightness")
+                || name.contains("media_player") || name.contains("carrier_group")
+                || name.contains("notification_stack") || name.contains("notification_icon_area")
+                || name.contains("clock_switch") || name.contains("big_clock") || name.contains("large_clock")
+                || name.contains("user_switch") || name.contains("date_view") || name.contains("emergency"))) return;
         if (name.contains("privacy") || name.contains("cutout") || name.contains("ongoing_call")
                 || name.contains("island") || name.contains("heads_up") || name.contains("lights_out")
-                || name.contains("keyguard") || name.contains("control_center") || name.equals("dot")) return;
+                || name.equals("dot")) return;
         if (notices && (v instanceof ImageView || cls.contains("StatusBarIconView"))) {
             add(v, "notification_" + (++notifications));
             return;
         }
         boolean iconHost = name.equals("statusicons") || name.equals("status_icons")
+                || name.equals("keyguard_status_icons") || name.equals("control_center_status_icons")
                 || name.equals("status_icons_container") || name.equals("status_bar_icons")
                 || cls.endsWith("StatusIconContainer");
         boolean notificationHost = notices || name.equals("notification_icon_area_inner") || name.equals("notificationicons") || name.equals("notification_icons")
@@ -174,8 +219,8 @@ final class BarSlots {
         if (!notificationHost && !iconHost) {
             String key = "";
             if ((name.equals("clock") || name.equals("status_bar_clock") || cls.equals("MiuiClock"))
-                    && v instanceof TextView) key = "clock";
-            else if (cls.contains("BatteryMeterView") || name.equals("battery")) key = "battery";
+                    && v instanceof TextView && (context == 1 || ((TextView)v).getTextSize() <= 20 * v.getResources().getDisplayMetrics().density)) key = "clock";
+            else if (cls.contains("BatteryMeterView") || name.equals("battery") || name.equals("battery_view") || name.equals("battery_meter_view")) key = "battery";
             else if (cls.contains("NetworkSpeedView") || name.equals("network_speed")) key = "network_speed";
             else if (cls.contains("StatusBarMobileView") || name.equals("mobile_combo")
                     || name.equals("mobile_group")) key = "mobile";
