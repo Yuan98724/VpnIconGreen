@@ -26,7 +26,7 @@ final class Diagnostics {
 
     static void connect(Context app, Handler worker) {
         instance = new Diagnostics(app, worker);
-        event("module=2.1-os4.4 process=SystemUI started");
+        event("module=2.1-os4.5 process=SystemUI started");
     }
 
     static void event(String value) {

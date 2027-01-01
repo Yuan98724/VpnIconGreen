@@ -12,4 +12,6 @@
     <item type="drawable" name="stat_sys_wifi_signal_4">@android:color/white</item>
     <item type="id" name="keyguard_status_bar"/>
     <item type="id" name="control_center_header"/>
+    <item type="id" name="hotspot"/>
+    <item type="id" name="date_view"/>
 </resources>

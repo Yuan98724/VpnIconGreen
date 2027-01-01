@@ -22,6 +22,8 @@ final class Preview extends FrameLayout {
     private final TextView clock, network, generation;
     private final LinearLayout tray, wifi;
     private final ImageView vpn;
+    private final SampleSlot hotspot;
+    private boolean focusHotspot;
     private SampleSlot sample;
 
     // A neutral placeholder when the ROM-specific drawable is not available in this app.
@@ -32,6 +34,7 @@ final class Preview extends FrameLayout {
     }
 
     void focusSlot(String slot, int ink) {
+        if (slot.equals("hotspot")) { focusHotspot=true; return; }
         if (slot.equals("clock") || slot.equals("mobile") || slot.equals("network_speed")
                 || slot.equals("wifi") || slot.equals("vpn") || slot.equals("battery")) return;
         sample = new SampleSlot(getContext(), slot);
@@ -41,7 +44,7 @@ final class Preview extends FrameLayout {
         tray.addView(sample, 0, new LinearLayout.LayoutParams(dp(14), dp(14)));
     }
     private final Glyph key = new Glyph(0), bars1 = new Glyph(1), bars2 = new Glyph(2),
-            fan = new Glyph(3), battery = new Glyph(4);
+            fan = new Glyph(3), battery = new Glyph(4), link = new Glyph(5);
     private BarOptions options = BarOptions.DEFAULT;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
@@ -60,6 +63,10 @@ final class Preview extends FrameLayout {
         addView(tray, new LayoutParams(-2, dp(25), Gravity.CENTER_VERTICAL | Gravity.RIGHT));
         vpn = picture(R.id.vpn, key);
         tray.addView(vpn, dp(18), dp(17));
+        hotspot = new SampleSlot(c, "hotspot");
+        hotspot.setImageDrawable(link);
+        hotspot.setScaleType(ImageView.ScaleType.FIT_XY);
+        tray.addView(hotspot,dp(17),dp(16));
         LinearLayout first = group(R.id.mobile_combo);
         network = text(R.id.mobile_type_single, "5G-A", 10);
         first.addView(network, dp(26), dp(18));
@@ -104,12 +111,16 @@ final class Preview extends FrameLayout {
         clock.setTextColor(ink);
         network.setTextColor(ink);
         generation.setTextColor(ink);
-        for (Glyph glyph : new Glyph[]{key, bars1, bars2, fan, battery}) {
+        for (Glyph glyph : new Glyph[]{key, bars1, bars2, fan, battery, link}) {
             glyph.ink = ink;
             glyph.invalidateSelf();
         }
         vpn.setVisibility(connected ? VISIBLE : GONE);
-        wifi.setVisibility(wireless ? VISIBLE : GONE);
+        boolean tether = focusHotspot || !wireless;
+        hotspot.setVisibility(tether ? VISIBLE : GONE);
+        wifi.setVisibility(!tether ? VISIBLE : GONE);
+        if (tether && options.side("network_speed")==BarOptions.AUTO)
+            options=options.pin("network_speed",BarOptions.RIGHT);
         int active = options.has(BarOptions.BOTH) ? Rules.VPN : wireless ? Rules.WIFI : Rules.MOBILE;
         int color = night ? rules.dark : rules.light;
         tracker.update(new Rules(color, color, rules.enabled), connected ? active : 0, options);
@@ -170,6 +181,20 @@ final class Preview extends FrameLayout {
                     if (i >= bars()) p.setAlpha(72);
                     c.drawRoundRect(i * 5 + .5f, 12.8f - 4 * i, i * 5 + 4.2f, 17.3f, 1, 1, p);
                 }
+            } else if (type == 5) {
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2.1f);
+                for (int i=0; i<2; i++) {
+                    path.rewind();
+                    path.moveTo(9,13);
+                    path.lineTo(7,13);
+                    path.cubicTo(1,13,1,5,7,5);
+                    path.lineTo(9,5);
+                    c.drawPath(path,p);
+                    c.rotate(180,10,9);
+                }
+                c.drawLine(7,9,13,9,p);
             } else if (type == 3) {
                 SignalGlyph.wifi(c, p, path, 10, 9, 20, bars(), ink);
             } else {

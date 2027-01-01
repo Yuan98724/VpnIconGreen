@@ -38,6 +38,20 @@ final class IconTracker implements View.OnAttachStateChangeListener {
         bar.tick(up, down);
     }
 
+    private float previousExpansion = -1;
+    // HyperOS can swap the header row without a layout request. Read the bound
+    // icons again at both ends, never write the system's expansion or animation.
+    void expansion(float progress) {
+        if (progress == previousExpansion || !(progress >= 0 && progress <= 1)) return;
+        boolean edge = previousExpansion <= .001f || previousExpansion >= .999f
+                || progress <= .001f || progress >= .999f;
+        previousExpansion = progress;
+        for (java.lang.ref.WeakReference<BarRenderer> ref : bars.values()) {
+            BarRenderer renderer = ref.get();
+            if (renderer != null) renderer.transition(edge);
+        }
+    }
+
     private int percent = -1;
     private boolean charging;
 

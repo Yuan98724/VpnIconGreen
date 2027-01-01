@@ -31,6 +31,8 @@ public final class SettingsActivity extends Activity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int[] PALETTE = {Rules.GREEN, 0xff00a88a, 0xff2583ea, 0xff9165ed, 0xffef5578, 0xfff2a120};
+    private static final int[] EXTRAS = {0xffb6e650, 0xff20dba4, 0xff20c6e7, 0xff5654eb, 0xffdb4ec2, 0xfffe7535,
+            0xffffffff, 0xffacb6c4, 0xff000000, 0xffb97945, 0xffe53131, 0xffffd23d};
     private final Swatch[] swatches = new Swatch[PALETTE.length];
     private final Switch[] switches = new Switch[3];
     private boolean dark, night, connected, previewTouched, rendering;
@@ -49,6 +51,26 @@ public final class SettingsActivity extends Activity {
     private TextView title, dayTab, nightTab, hex;
     private Switch simulation;
     private ScrollView scroll;
+    private ColorDialog picker;
+    private final java.util.Set<AlertDialog> panels = new java.util.HashSet<>();
+
+    private final class PageDialog extends AlertDialog.Builder {
+        PageDialog() { super(SettingsActivity.this); }
+        @Override public AlertDialog show() {
+            AlertDialog dialog = super.show();
+            panels.add(dialog);
+            dialog.setOnDismissListener(d -> panels.remove(dialog));
+            return dialog;
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (picker != null) picker.dialog.dismiss();
+        if (editor != null) editor.dialog.dismiss();
+        for (AlertDialog panel : new java.util.ArrayList<>(panels)) panel.dismiss();
+        panels.clear();
+        super.onDestroy();
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -87,6 +109,13 @@ public final class SettingsActivity extends Activity {
             String key = state.getString("tuneKey");
             tune(key, state.getString("tuneTitle"), Tune.parse(state.getString("draft")));
         }
+        if (state != null && state.containsKey("pickerIndex")) {
+            int index = state.getInt("pickerIndex");
+            if (index < 0) edit();
+            else if (editor != null && editor.colorLinks.containsKey(index))
+                editor.colorLinks.get(index).performClick();
+            if (picker != null) picker.field.setText(state.getString("pendingColor"));
+        }
         if (state != null) scroll.post(() -> scroll.scrollTo(0, state.getInt("offset")));
     }
 
@@ -98,6 +127,10 @@ public final class SettingsActivity extends Activity {
             StringBuilder encoded = new StringBuilder();
             editor.draft.write(encoded);
             state.putString("draft", encoded.toString());
+        }
+        if (picker != null) {
+            state.putInt("pickerIndex",picker.index);
+            state.putString("pendingColor",picker.field.getText().toString());
         }
         state.putInt("period", period);
         state.putInt("selected", selected);
@@ -145,7 +178,7 @@ public final class SettingsActivity extends Activity {
         name.setPadding(dp(10), 0, 0, 0);
         fill(row, name);
         TextView reset = button(R.string.restore);
-        reset.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(R.string.reset_title)
+        reset.setOnClickListener(v -> new PageDialog().setTitle(R.string.reset_title)
                 .setMessage(R.string.reset_body).setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.restore, (d, w) -> { saveOptions(BarOptions.DEFAULT); save(Rules.DEFAULTS); }).show());
         row.addView(reset);
@@ -298,7 +331,7 @@ public final class SettingsActivity extends Activity {
         }
         ScrollView area = new ScrollView(this);
         area.addView(wrap);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.format).setView(area)
+        AlertDialog dialog = new PageDialog().setTitle(R.string.format).setView(area)
                 .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String value = input.getText().toString().trim();
@@ -318,7 +351,7 @@ public final class SettingsActivity extends Activity {
         fill(heading, help);
         TextView clear = button(R.string.icon_clear);
         clear.setTextSize(14);
-        clear.setOnClickListener(v -> new AlertDialog.Builder(this).setMessage(R.string.reset_positions)
+        clear.setOnClickListener(v -> new PageDialog().setMessage(R.string.reset_positions)
                 .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.restore,
                         (d,w) -> saveOptions(new BarOptions(options.flags, options.format, ""))).show());
         heading.addView(clear);
@@ -375,6 +408,7 @@ public final class SettingsActivity extends Activity {
 
     private final class TuneEditor {
         final String key, name;
+        final java.util.Map<Integer,TextView> colorLinks = new java.util.HashMap<>();
         final boolean rate, battery;
         Tune draft;
         final android.app.Dialog dialog = new android.app.Dialog(SettingsActivity.this);
@@ -432,7 +466,7 @@ public final class SettingsActivity extends Activity {
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             android.util.DisplayMetrics size = getResources().getDisplayMetrics();
             int width = Math.min(size.widthPixels - dp(24), dp(500));
-            int height = Math.min(size.heightPixels - dp(88), dp(rate ? 782 : 715));
+            int height = Math.min(size.heightPixels - dp(88), dp(rate || battery ? 782 : 715));
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Rect bounds = getWindowManager().getCurrentWindowMetrics().getBounds();
                 width = Math.min(width, bounds.width() - dp(24));
@@ -443,13 +477,10 @@ public final class SettingsActivity extends Activity {
             refresh();
         }
 
-        void controls() {
-            fields.removeAllViews();
-            String[] modes = rate ? new String[]{"三角", "箭头", "无符号"}
-                    : battery ? new String[]{"标准环","细环","粗环"} : new String[]{"标准","淡显","突出"};
+        void choices(int index, String... modes) {
             LinearLayout style = group(true);
             style.setBackground(round(paper, 12));
-            TextView[] labels = new TextView[3];
+            TextView[] labels = new TextView[modes.length];
             for (int i=0; i<modes.length; i++) {
                 int mode = i;
                 TextView choice = button(0);
@@ -457,15 +488,28 @@ public final class SettingsActivity extends Activity {
                 choice.setTextSize(14);
                 choice.setPadding(0,0,0,0);
                 choice.setOnClickListener(v -> {
-                    draft = draft.with(LOOK, mode);
+                    draft = draft.with(index, mode);
                     for (int j=0; j<labels.length; j++) styleTab(labels[j],j==mode);
                     refresh();
                 });
                 labels[i] = choice;
-                styleTab(choice, i==draft.get(LOOK));
+                styleTab(choice, i==draft.get(index));
                 fill(style, choice);
             }
-            add(fields, style, 12);
+            add(fields, style, 8);
+        }
+
+        void controls() {
+            fields.removeAllViews();
+            colorLinks.clear();
+            if (battery) {
+                slider(STROKE,"圆环粗细",16,70);
+                colorRow(RING_COLOR,"圆环颜色");
+                colorRow(NUMBER_COLOR,"数字颜色");
+                note("数字字体");
+                choices(FAMILY, "系统", "紧凑", "衬线", "等宽");
+            } else if (rate) choices(LOOK,"三角","箭头","无符号");
+            else choices(LOOK,"标准","淡显","突出");
             if (rate) {
                 colorRow(UP, "上传颜色");
                 colorRow(DOWN, "下载颜色");
@@ -475,7 +519,8 @@ public final class SettingsActivity extends Activity {
                 slider(WEIGHT, "字重", 3,9);
             }
             if (rate) slider(GAP, "上下行距", -15,35);
-            slider(SIZE,"图标大小",50,180);
+            slider(SIZE, battery ? "圆环大小" : "图标大小",50,180);
+            if (battery) note("充电时显示绿环，低电量显示红环。数字过大时自动缩小，避免碰到圆环。");
             slider(ORDER,"排列顺序",-50,50);
             slider(X,"水平偏移",-160,160);
             slider(Y,"垂直偏移",-16,16);
@@ -506,6 +551,7 @@ public final class SettingsActivity extends Activity {
 
         String value(int index) {
             int n = draft.get(index);
+            if (index == STROKE) return String.format(java.util.Locale.ROOT,"%.2f dp", n*.05f);
             if (index == WEIGHT) return Integer.toString(n*100);
             if (index == FONT && rate) return String.format(java.util.Locale.ROOT,"%.1f dp", n*.075f);
             if (index == SIZE || index == FONT) return n + "%";
@@ -565,37 +611,12 @@ public final class SettingsActivity extends Activity {
                 row.setText(caption + "     " + (rgb == 0 ? "跟随系统" : Rules.hex(rgb)) + "  ›");
             };
             paint.run();
+            colorLinks.put(index,row);
             row.setOnClickListener(v -> {
-                LinearLayout picker = group(false);
-                picker.setPadding(dp(18),dp(8),dp(18),0);
-                EditText field = new EditText(SettingsActivity.this);
-                field.setSingleLine();
-                field.setHint("#RRGGBB");
-                field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
-                if (draft.get(index)!=0) field.setText(Rules.hex(draft.get(index)));
-                field.selectAll();
-                add(picker,field,0);
-                LinearLayout colors = group(true);
-                for (int i=0; i<PALETTE.length; i++) {
-                    if (i==3 && getResources().getConfiguration().screenWidthDp<400) {
-                        add(picker,colors,4);
-                        colors=group(true);
-                    }
-                    int rgb = PALETTE[i];
-                    Swatch chip = new Swatch(SettingsActivity.this,rgb,ink);
-                    chip.setOnClickListener(v2 -> field.setText(Rules.hex(rgb)));
-                    colors.addView(chip,new LinearLayout.LayoutParams(0,dp(48),1));
-                }
-                add(picker,colors,4);
-                AlertDialog color = new AlertDialog.Builder(SettingsActivity.this).setTitle(caption)
-                        .setView(picker).setNeutralButton("跟随系统",(d,w) -> {
-                            draft = draft.with(index,0); paint.run(); refresh();
-                        }).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.apply,null).show();
-                color.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v2 -> {
-                    try {
-                        draft = draft.with(index,Rules.parse(field.getText().toString()));
-                        paint.run(); refresh(); color.dismiss();
-                    } catch (IllegalArgumentException bad) { field.setError(getString(R.string.hex_hint)); }
+                picker = new ColorDialog(index, caption, draft.get(index)==0 ? ink : draft.get(index), value -> {
+                    draft = draft.with(index,value);
+                    paint.run();
+                    refresh();
                 });
             });
             add(fields,row,0);
@@ -671,6 +692,11 @@ public final class SettingsActivity extends Activity {
             samples.addView(dot, new LinearLayout.LayoutParams(0, dp(50), 1));
         }
         add(box, samples, 0);
+        TextView more = button(0);
+        more.setText("打开选色盘");
+        more.setBackground(ripple(soft,14));
+        more.setOnClickListener(v -> edit());
+        add(box,more,5);
         add(parent, box, 9);
     }
 
@@ -739,7 +765,7 @@ public final class SettingsActivity extends Activity {
         add(box, ranges, 8);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
-        new AlertDialog.Builder(this).setTitle(R.string.export_log).setView(scroll)
+        new PageDialog().setTitle(R.string.export_log).setView(scroll)
                 .setNeutralButton(R.string.clear_history, (d,w) -> clearHistory())
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.save_file, (d,w) -> {
@@ -764,7 +790,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void clearHistory() {
-        new AlertDialog.Builder(this).setMessage(R.string.clear_question)
+        new PageDialog().setMessage(R.string.clear_question)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.clear_history, (d,w) -> new Thread(() -> {
                     boolean ok = LogStore.clear(getApplicationContext());
@@ -795,7 +821,7 @@ public final class SettingsActivity extends Activity {
                 exportButton.setText(R.string.export_log);
                 exportButton.setEnabled(true);
                 if (path == null) { toast(R.string.export_failed); return; }
-                new AlertDialog.Builder(this).setTitle(R.string.export_done).setMessage(path.startsWith("Download/") ? "下载目录\n" + path.substring(9) : path)
+                new PageDialog().setTitle(R.string.export_done).setMessage(path.startsWith("Download/") ? "下载目录\n" + path.substring(9) : path)
                         .setPositiveButton(R.string.confirm, null).show();
             });
         }, "ExportModuleLog").start();
@@ -804,12 +830,12 @@ public final class SettingsActivity extends Activity {
     private void diagnostics() {
         String ids = new IconNames(this, options).observed;
         String controls = SettingsProvider.details(this);
-        String details = getString(R.string.app_name) + " 2.1-os4.4 · Android " + Build.VERSION.RELEASE
+        String details = getString(R.string.app_name) + " 2.1-os4.5 · Android " + Build.VERSION.RELEASE
                 + "\n" + Build.MANUFACTURER + " " + Build.MODEL
                 + "\n\n" + (ids.isEmpty() ? getString(R.string.waiting) :
                         getString(R.string.seen) + "\n" + ids)
                 + "\n\n" + getString(R.string.detected_count, controls.isEmpty() ? 0 : controls.split(",").length);
-        new AlertDialog.Builder(this).setTitle(R.string.diagnostic).setMessage(details)
+        new PageDialog().setTitle(R.string.diagnostic).setMessage(details)
                 .setPositiveButton(R.string.confirm, null)
                 .setNeutralButton(R.string.copy, (d,w) ->
                         getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
@@ -828,32 +854,128 @@ public final class SettingsActivity extends Activity {
         TextView arrow = label(0, 26, accent, false);
         arrow.setText("›");
         row.addView(arrow);
-        row.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(R.string.guide)
+        row.setOnClickListener(v -> new PageDialog().setTitle(R.string.guide)
                 .setMessage(R.string.help).setPositiveButton(R.string.confirm, null).show());
         add(parent, row, 12);
     }
 
     private void edit() {
-        EditText field = new EditText(this);
-        field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
-        field.setText(Rules.hex(night ? rules.dark : rules.light));
-        field.selectAll();
-        LinearLayout wrapper = group(false);
-        wrapper.setPadding(dp(24), dp(10), dp(24), 0);
-        add(wrapper, field, 0);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.custom).setView(wrapper)
-                .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.apply, null).show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            try {
-                save(rules.withColor(night, Rules.parse(field.getText().toString())));
-                dialog.dismiss();
-            } catch (IllegalArgumentException badColor) {
-                field.setError(getString(R.string.hex_hint));
+        picker = new ColorDialog(-1,night ? "深色模式" : "浅色模式",night ? rules.dark : rules.light,
+                value -> save(rules.withColor(night,value)));
+    }
+
+    private final class ColorDialog {
+        final int index;
+        final AlertDialog dialog;
+        final EditText field = new EditText(SettingsActivity.this);
+        final android.widget.SeekBar light = new android.widget.SeekBar(SettingsActivity.this);
+        final TextView level = label(0,14,muted,false);
+        final View sample = new View(SettingsActivity.this);
+        final ColorWheel wheel;
+        final Swatch[] dots = new Swatch[PALETTE.length+EXTRAS.length];
+        boolean changing;
+
+        ColorDialog(int index, String caption, int initial, java.util.function.IntConsumer accept) {
+            this.index = index;
+            LinearLayout box = group(false);
+            box.setPadding(dp(20),dp(4),dp(20),dp(6));
+            LinearLayout input = group(true);
+            input.addView(sample,dp(36),dp(36));
+            field.setContentDescription("十六进制颜色");
+            field.setSingleLine();
+            field.setHint("#RRGGBB");
+            field.setTextColor(ink);
+            field.setTypeface(Typeface.MONOSPACE);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
+            field.setSelectAllOnFocus(true);
+            field.setGravity(Gravity.CENTER);
+            field.setMinHeight(dp(48));
+            fill(input,field);
+            TextView old = button(0);
+            old.setText("原色");
+            old.setOnClickListener(v -> set(initial));
+            input.addView(old);
+            add(box,input,0);
+            wheel = new ColorWheel(SettingsActivity.this,initial,rgb -> display(rgb,true));
+            int available = getResources().getConfiguration().screenHeightDp;
+            box.addView(wheel,MATCH,dp(Math.max(148,Math.min(222,available-236))));
+            light.setMax(255);
+            light.setContentDescription("亮度");
+            light.setProgressTintList(ColorStateList.valueOf(accent));
+            light.setThumbTintList(ColorStateList.valueOf(accent));
+            LinearLayout brightness = group(true);
+            brightness.addView(level,dp(84),dp(48));
+            level.setGravity(Gravity.CENTER_VERTICAL);
+            brightness.addView(light,new LinearLayout.LayoutParams(0,dp(48),1));
+            add(box,brightness,0);
+            light.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+                @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) {
+                    if (user) wheel.brightness(p);
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            });
+            int columns = getResources().getConfiguration().screenWidthDp < 372 ? 3 : 6;
+            LinearLayout row = null;
+            for (int i=0; i<dots.length; i++) {
+                if (i%columns == 0) { row=group(true); add(box,row,0); }
+                int rgb = i<PALETTE.length ? PALETTE[i] : EXTRAS[i-PALETTE.length];
+                Swatch dot = new Swatch(SettingsActivity.this,rgb,ink);
+                dots[i]=dot;
+                dot.setOnClickListener(v -> set(rgb));
+                row.addView(dot,new LinearLayout.LayoutParams(0,dp(48),1));
             }
-        });
+            set(initial);
+            field.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+                @Override public void onTextChanged(CharSequence s,int start,int before,int count) {}
+                @Override public void afterTextChanged(android.text.Editable s) {
+                    if (changing) return;
+                    try {
+                        int rgb = Rules.parse(s.toString());
+                        wheel.set(rgb);
+                        display(rgb,false);
+                    } catch (IllegalArgumentException partial) { /* Confirm validates incomplete input. */ }
+                }
+            });
+            ScrollView contents = new ScrollView(SettingsActivity.this);
+            contents.addView(box,MATCH,WRAP);
+            AlertDialog.Builder builder = new AlertDialog.Builder(SettingsActivity.this)
+                    .setTitle(caption + " · 选色盘").setView(contents)
+                    .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.apply,null);
+            if (index>=0) builder.setNeutralButton("跟随系统",(d,w)->accept.accept(0));
+            dialog = builder.create();
+            dialog.setOnDismissListener(d -> { if (picker == this) picker=null; });
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            dialog.show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                try {
+                    accept.accept(Rules.parse(field.getText().toString()));
+                    dialog.dismiss();
+                } catch (IllegalArgumentException bad) { field.setError(getString(R.string.hex_hint)); }
+            });
+        }
+
+        void set(int rgb) {
+            wheel.set(rgb);
+            display(rgb,true);
+        }
+
+        void display(int rgb, boolean updateField) {
+            changing=true;
+            field.setError(null);
+            if (updateField) field.setText(Rules.hex(rgb));
+            light.setProgress(wheel.brightness());
+            level.setText("亮度 " + Math.round(wheel.brightness()*100/255f) + "%");
+            GradientDrawable icon = round(rgb,12);
+            icon.setStroke(dp(1),muted);
+            sample.setBackground(icon);
+            for (Swatch dot : dots) dot.setSelected(dot.color==rgb);
+            changing=false;
+        }
     }
 
     private void save(Rules value) {

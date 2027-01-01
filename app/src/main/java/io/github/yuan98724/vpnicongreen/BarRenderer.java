@@ -48,7 +48,9 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     private final Paint signalPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Path wifiPoint = new android.graphics.Path();
     private final Paint filter = new Paint();
-    private final int[] origin = new int[2], pos = new int[2];
+    private final int[] origin = new int[2];
+    private final float[] point = new float[2];
+    private final Rect textBounds = new Rect();
     private final float dp;
     private boolean dead, dirty = true, layout = true, warned, compact;
     private String lastLayout = "", lastSignal = "";
@@ -62,15 +64,19 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         String n = id(v), cls = v.getClass().getSimpleName();
         if (cls.endsWith("KeyguardStatusBarView") || n.equals("keyguard_status_bar")
                 || n.equals("keyguard_status_bar_view") || n.equals("lockscreen_status_bar")) return 2;
-        if (cls.endsWith("ShadeHeaderView") || cls.endsWith("QuickStatusBarHeader")
+        if (cls.equals("MiuiNotificationHeaderView")
+                || cls.endsWith("ControlCenterHeader") || cls.endsWith("NotificationShadeHeaderView")
+                || cls.endsWith("ShadeHeaderView") || cls.endsWith("QuickStatusBarHeader")
                 || cls.endsWith("ControlCenterHeaderView") || cls.endsWith("ControlCenterStatusBarView")
-                || n.equals("control_center_status_bar") || n.equals("control_center_header")
+                || n.equals("control_center_status_bar_view") || n.equals("cc_status_bar")
+                || n.equals("cc_header") || n.equals("control_center_status_bar") || n.equals("control_center_header")
                 || n.equals("normal_control_center_header") || n.equals("shade_header")
                 || n.equals("qs_header") || n.equals("quick_status_bar_header")
                 || n.equals("notification_header_view") || n.equals("notification_shade_header")) return 3;
         if (cls.endsWith("PhoneStatusBarView") || n.equals("status_bar") || n.equals("status_bar_contents")) return 1;
-        if (cls.endsWith("MiuiStatusIconContainer") || n.equals("system_icons") || n.equals("status_icons_container")
+        if (cls.endsWith("StatusIconContainer") || n.equals("system_icons") || n.equals("status_icons_container")
                 || n.equals("statusicons") || n.equals("status_icons") || n.equals("keyguard_status_icons")
+                || n.equals("right_status_icons") || n.equals("status_icon_area")
                 || n.equals("control_center_status_icons")) return 4;
         return 0;
     }
@@ -89,6 +95,27 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     }
 
     private final int context;
+    private long transitionUntil;
+
+    void transition(boolean edge) {
+        if (dead) return;
+        transitionUntil = android.os.SystemClock.uptimeMillis() + 240;
+        if (edge) {
+            layout = dirty = true;
+            host.invalidate();
+        }
+    }
+
+    private int foreground(TextView clock) {
+        if (clock != null) return clock.getCurrentTextColor();
+        TextView hint = slots.foregroundHint;
+        if (hint != null && hint.isShown() && hint.getAlpha() > 0)
+            return hint.getCurrentTextColor() | 0xff000000;
+        // HyperOS often uses a dark blurred header even with a light system theme.
+        // A standalone status icon tray can also live outside the named header.
+        if (context != 1) return Color.WHITE;
+        return (host.getResources().getConfiguration().uiMode & 0x30) == 0x20 ? Color.WHITE : 0xff26272a;
+    }
     private int percent = -1;
     private boolean charging;
     private String batteryText = "";
@@ -189,10 +216,13 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         v.setClipBounds(EMPTY);
     }
 
+    private boolean animating() { return android.os.SystemClock.uptimeMillis() < transitionUntil; }
+
     @Override public boolean onPreDraw() {
         if (dead) return true;
         try {
-            if (host.getWidth() <= 0 || host.getHeight() <= 0 || host.getHeight() > (context == 3 ? 350 : context == 2 ? 160 : 100) * dp) {
+            if (host.getWidth() <= 0 || host.getHeight() <= 0 || (context == 1 && host.getHeight() > 140 * dp && !animating())
+                    || (context == 4 && host.getHeight() > 150 * dp && !animating())) {
                 restore(); plan.clear(); dirty = true; return true;
             }
             if (layout) {
@@ -209,8 +239,9 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             }
             host.getLocationInWindow(origin);
             boolean refresh = false;
+            TextView clock = null;
             for (Item item : slots.items) {
-                if (item.locate(host, origin, pos)) dirty = true;
+                if (item.locate(host, point)) dirty = true;
                 if (item.showing && item.view.isDirty()) refresh = true;
                 if (item.showing && item.key.equals("wifi") && item.generation != null
                         && (!usable(item.signal) || !usable(item.generation))) {
@@ -220,9 +251,13 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 if (options.has(STACK) && item.showing && item.glyph != null && item.glyph.update()) dirty = true;
                 if (clips.containsKey(item.view) && !EMPTY.equals(item.view.getClipBounds())) dirty = true;
                 if (item.showing && item.key.equals("clock") && item.view instanceof TextView) {
-                    int current = ((TextView) item.view).getCurrentTextColor();
-                    if (current != color) { color = current; refresh = true; }
+                    clock = (TextView)item.view;
                 }
+            }
+            int next = foreground(clock);
+            if (next != color) {
+                color = next;
+                refresh = true;
             }
             if (dirty) {
                 dirty = false;
@@ -246,6 +281,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         float extent() { return width * zoom; }
         final boolean left;
         float x, center;
+        Item fadeWith;
 
         Part(int kind, String slot, Item item, Item peer, float w, boolean left) {
             this.type = kind; this.key = slot; this.item = item; this.peer = peer;
@@ -258,6 +294,11 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                     && (tune.get(WEIGHT) != 5 || tune.get(FONT) != 100) ? new Paint(Paint.ANTI_ALIAS_FLAG) : null;
             if (textPaint != null) textPaint.setTypeface(face(tune));
         }
+    }
+
+    private static boolean hotspot(String key) {
+        return key.equals("hotspot") || key.equals("wifi_hotspot") || key.equals("wifi_ap")
+                || key.equals("tethering") || key.equals("hotspot_wifi") || key.equals("wifi_tether");
     }
 
     private boolean left(String key, boolean original) {
@@ -279,9 +320,16 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     private final android.graphics.Path triangle = new android.graphics.Path();
 
     private static Typeface face(Tune t) {
+        Typeface family;
+        switch (t.get(FAMILY)) {
+            case 1: family = Typeface.create("sans-serif-condensed", Typeface.NORMAL); break;
+            case 2: family = Typeface.SERIF; break;
+            case 3: family = Typeface.MONOSPACE; break;
+            default: family = Typeface.SANS_SERIF;
+        }
         if (android.os.Build.VERSION.SDK_INT >= 28)
-            return Typeface.create(Typeface.SANS_SERIF, t.get(WEIGHT) * 100, false);
-        return Typeface.create(Typeface.SANS_SERIF, t.get(WEIGHT) >= 6 ? Typeface.BOLD : Typeface.NORMAL);
+            return Typeface.create(family, t.get(WEIGHT) * 100, false);
+        return Typeface.create(family, t.get(WEIGHT) >= 6 ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private void textStyle(Paint p, String key, float size) {
@@ -321,16 +369,30 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             shown.add(item);
             if (item.key.equals("clock")) clock = item;
             if (item.key.equals("network_speed")) speed = item;
-            if (item.key.equals("battery") && (battery == null || item.w > battery.w)) battery = item;
-            if (item.key.equals("wifi")) wifi = item;
+            if (item.key.equals("battery") && (battery == null || item.alpha > battery.alpha
+                    || (item.alpha == battery.alpha && item.w > battery.w))) battery = item;
+            if (item.key.equals("wifi") && (wifi == null || item.alpha> wifi.alpha)) wifi = item;
             if (item.key.equals("mobile")) {
                 if (sims == 0) first = item;
                 else if (sims == 1) second = item;
                 sims++;
             }
         }
-        // Never add a speed readout while the operating system has hidden the status bar.
         if (shown.isEmpty()) { trace("noTargets"); restore(); return; }
+        if (context != 1 && sims == 4) {
+            // During a header cross-fade, select a whole tray by opacity. Preserve
+            // subscription order within the tray. Never invent a missing SIM.
+            Item candidate = first;
+            for (Item item : shown)
+                if (item.key.equals("mobile") && item.alpha > candidate.alpha) candidate = item;
+            Item a = null, b = null;
+            int count = 0;
+            for (Item item : shown) {
+                if (!item.key.equals("mobile") || item.view.getParent()!=candidate.view.getParent()) continue;
+                if (count++ == 0) a = item; else b = item;
+            }
+            if (count == 2) { first=a; second=b; sims=2; }
+        }
         shown.sort(Comparator.comparingInt(i -> i.x));
         data = null;
         boolean stack = options.has(STACK) && sims == 2 && usable(first.signal) && usable(second.signal)
@@ -353,16 +415,8 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         }
         boolean ringEnabled = options.ring() && battery != null && percent >= 0 && percent <= 100;
         boolean pair = options.has(STACK) && wifi != null && usable(wifi.signal) && usable(wifi.generation);
-        boolean local = context == 4 && host.getWidth() < 250 * dp;
-        if (clock == null) {
-            View fallback = first != null ? first.signal : wifi != null ? wifi.signal : null;
-            int neutral = (host.getResources().getConfiguration().uiMode & 0x30) == 0x20 ? Color.WHITE : 0xff26272a;
-            color = context == 2 ? Color.WHITE : neutral;
-            if (fallback instanceof android.widget.ImageView) {
-                android.widget.ImageView image = (android.widget.ImageView)fallback;
-                if (image.getImageTintList() != null) color = image.getImageTintList().getDefaultColor();
-            }
-        }
+        boolean local = context != 1 && host.getWidth() < 250 * dp;
+        boolean header = context != 1;
         boolean customClock = clock != null && clock.view instanceof TextView && options.has(CLOCK);
         boolean customSpeed = options.has(SPEED) && (speed != null || clock != null ||
                 (context != 1 && (sims > 0 || wifi != null)));
@@ -373,8 +427,10 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         Item start = shown.get(0), end = shown.get(shown.size() - 1);
         if (isLeft(start)) leftEdge = Math.max(leftEdge, Math.min(start.x, 32 * dp));
         if (!isLeft(end)) rightEdge = Math.min(rightEdge, Math.max(end.x + end.w, host.getWidth() - 32 * dp));
-        float baseline = clock != null ? clock.y + clock.h / 2f : end.y + end.h / 2f;
-        if (baseline < 8 * dp || baseline > host.getHeight() - 8 * dp) baseline = host.getHeight() / 2f;
+        Item anchor = battery != null ? battery : first != null ? first : end;
+        Item lineAnchor = !header && clock != null ? clock : anchor;
+        float baseline = lineAnchor.y + lineAnchor.h / 2f;
+        baseline = Math.max(0,Math.min(host.getHeight(),baseline));
         float margin = dp * 1.5f;
         boolean inserted = false;
         if (customClock && clock.view instanceof TextView) {
@@ -383,8 +439,9 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         }
         for (Item item : shown) {
             if (item.key.equals("network_speed") && customSpeed) continue;
-            if (stack && item == second) continue;
+            if (stack && item.key.equals("mobile") && item != first) continue;
             if (ringEnabled && item.key.equals("battery") && item != battery) continue;
+            if (pair && header && item.key.equals("wifi") && item!=wifi) continue;
             boolean left = left(item.key, !local && isLeft(item));
             int type = NORMAL;
             float width = item.w;
@@ -404,16 +461,35 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 width *= options.style(item.key).font();
             }
             Part p = new Part(type, item.key, item, type == SIGNALS ? second : null, width, left);
-            p.center = item.y + item.h / 2f;
+            p.center = header && !left ? baseline : item.y + item.h / 2f;
             plan.add(p);
             if (type != NORMAL || left != isLeft(item) || !p.tune.standard()) inserted = true;
         }
         if (customSpeed) {
-            boolean left = left("network_speed", speed == null ? clock != null && !local : !local && isLeft(speed));
+            boolean left = left("network_speed", !local && (speed == null ? clock != null && !header : isLeft(speed)));
             Part rate = new Part(RATE, "network_speed", speed, null,
                     digits.measureText("888M/s") + (options.style("network_speed").get(LOOK) == 2 ? 2 : 7) * dp, left);
             rate.center = baseline;
+            if (speed==null) rate.fadeWith = !header && left && clock!=null ? clock : anchor;
             int index = left && clock != null && !plan.isEmpty() && plan.get(0).key.equals("clock") ? 1 : 0;
+            if (!left) {
+                // Keep small system indicators (especially the hotspot) on the outside
+                // of the speed + radios + battery block. Explicit order shifts run last.
+                index = plan.size();
+                for (int j=0; j<plan.size(); j++) {
+                    Part q = plan.get(j);
+                    if (!q.left && (q.key.equals("mobile") || q.key.equals("wifi") || q.key.equals("battery"))) {
+                        index=j; break;
+                    }
+                }
+                for (int j=index; j<plan.size(); j++) {
+                    Part q = plan.get(j);
+                    if (!q.left && hotspot(q.key)) {
+                        plan.remove(j);
+                        plan.add(index++,q);
+                    }
+                }
+            }
             plan.add(index, rate);
             inserted = true;
         }
@@ -448,6 +524,10 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 }
             }
         }
+        // A shallow tray has no camera in its own coordinate system. If a full
+        // header has a single right row below the camera, let it grow toward the date.
+        if (header && !local && lw == 0 && baseline > 48 * dp && gapEnd == mid + 18 * dp)
+            gapEnd = mid - 22 * dp;
         if (local) {
             leftEdge = host.getPaddingLeft();
             rightEdge = host.getWidth() - host.getPaddingRight();
@@ -481,7 +561,13 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 p.center = first.y + first.h / 2f;
                 plan.add(p);
             }
-            trace("crowded sims=" + sims + " stack=" + !plan.isEmpty()
+            // Never switch the entire row back to the rectangular battery and
+            // horizontal SIMs for a few frames just because the header is crowded.
+            if (ringEnabled) addInPlace(RING, battery, 21);
+            if (pair) addInPlace(WIRELESS, wifi, 20.5f);
+            if (customSpeed && speed != null) addInPlace(RATE, speed, digits.measureText("888M/s")/dp + 7);
+            trace("crowded sims=" + sims + " stack=" + (!plan.isEmpty() && plan.get(0).type==SIGNALS)
+                    + " ring=" + ringEnabled
                     + " requiredPx=" + (int) lw + "/" + (int) rw + " availablePx=" + (int) roomL + "/" + (int) roomR);
             if (!warned) Log.w(TAG, "Crowded status bar, preserving native positions");
             warned = true;
@@ -510,8 +596,11 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             if (p.item != null) needed.put(p.item.view, true);
             if (p.peer != null) needed.put(p.peer.view, true);
         }
-        if (compact) for (Item i : shown) {
-            if ((ringEnabled && i.key.equals("battery")) || (customSpeed && i.key.equals("network_speed")))
+        boolean drawnStack = stack && (compact || (!plan.isEmpty() && plan.get(0).type == SIGNALS));
+        for (Item i : shown) {
+            if ((ringEnabled && i.key.equals("battery")) || (compact && customSpeed && i.key.equals("network_speed"))
+                    || (drawnStack && i.key.equals("mobile"))
+                    || (compact && pair && header && i.key.equals("wifi")))
                 needed.put(i.view, true);
         }
         for (View old : new ArrayList<>(clips.keySet())) {
@@ -521,6 +610,14 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             }
         }
         for (View v : needed.keySet()) clip(v);
+    }
+
+    private void addInPlace(int kind, Item item, float widthDp) {
+        Part p = new Part(kind, item.key, item, null, widthDp * dp, false);
+        float occupied = Math.min(p.width, item.w);
+        p.x = item.x + (item.w - occupied) * .5f;
+        p.center = item.y + item.h * .5f;
+        plan.add(p);
     }
 
     private float leftScale = 1, rightScale = 1;
@@ -549,7 +646,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         if (v instanceof TextView) {
             CharSequence text = ((TextView)v).getText();
             if (text.length()==0) return;
-            paint.setColor(tint == 0 ? ((TextView)v).getCurrentTextColor() : tint);
+            paint.setColor(panelInk(((TextView)v).getCurrentTextColor(), tint));
             paint.setTextScaleX(1);
             float actual = paint.measureText(text, 0, text.length());
             paint.setTextScaleX(Math.min(1, width / Math.max(actual, 1)));
@@ -577,14 +674,27 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         SignalGlyph a = p.item.glyph, b = p.peer.glyph;
         if (data != null && !data.badges.isEmpty()) c.translate(0, .85f * dp);
         SignalGlyph.dual(c, signalPaint, p.width - width, width, a.level, b.level,
-                a.ink(tint, color), b.ink(tint, color));
+                signalColor(a,tint), signalColor(b,tint));
+    }
+
+    private int signalColor(SignalGlyph glyph, int tint) {
+        return panelInk(glyph.ink(tint,color),tint);
+    }
+
+    private int panelInk(int ink, int tint) {
+        if (tint != 0) return tint;
+        if (context == 1) return ink;
+        int r = Color.red(ink), g = Color.green(ink), b = Color.blue(ink);
+        // A neutral image tint can reflect the app below the shade. Use the
+        // local panel foreground, keeping explicit VPN and vendor colors.
+        return Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b)) < 32 ? color : ink;
     }
 
     private void wireless(Canvas c, Item i) {
         int tint = tint(Rules.WIFI);
         if (i.glyph.level >= 0) {
             SignalGlyph.wifi(c, signalPaint, wifiPoint, 10.6f * dp, -1.1f * dp,
-                    17.5f * dp, i.glyph.level, i.glyph.ink(tint, color));
+                    17.5f * dp, i.glyph.level, signalColor(i.glyph,tint));
         } else {
             drawScaled(c, i.signal, 2 * dp, -9.6f * dp, 17.5f * dp, 17 * dp, tint);
         }
@@ -592,24 +702,27 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
     }
 
     private void batteryRing(Canvas c, Part p) {
-        float cx = p.width / 2, stroke = (p.tune.get(LOOK)==1 ? 1.25f : p.tune.get(LOOK)==2 ? 2.45f : 1.9f) * dp;
+        float cx = p.width / 2, stroke = p.tune.get(STROKE) * .05f * dp;
         float r = 10 * dp - stroke * .5f;
         ring.setStyle(Paint.Style.STROKE);
         ring.setStrokeWidth(stroke);
         ring.setStrokeCap(Paint.Cap.ROUND);
         ring.setColor(color);
-        ring.setAlpha(58);
+        ring.setAlpha(78);
         c.drawCircle(cx, 0, r, ring);
-        ring.setColor(charging ? 0xff20bd7c : percent <= 15 ? 0xffef5253 : color);
+        int selected = p.tune.get(RING_COLOR);
+        ring.setColor(charging ? 0xff20bd7c : percent <= 15 ? 0xffef5253 : selected != 0 ? selected : color);
         if (percent > 0) c.drawArc(cx-r, -r, cx+r, r, -90, 3.6f * percent, false, ring);
-        numeral.setColor(color);
-        numeral.setTextScaleX(1);
-        float space = Math.max(1, (r - stroke / 2) * 1.7f);
-        float size = Math.min(1, space / Math.max(1, numeral.measureText(batteryText)));
+        int text = p.tune.get(NUMBER_COLOR);
+        numeral.setColor(text != 0 ? text : color);
+        // Fit the ink bounds (including serifs) inside the inner circle, even for 100.
+        numeral.getTextBounds(batteryText, 0, batteryText.length(), textBounds);
+        float radius = (float)Math.hypot(textBounds.width(), textBounds.height()) * .5f;
+        float size = Math.min(1, (r - stroke * .5f - .35f*dp) / Math.max(1, radius));
         int save = c.save();
         c.translate(cx,0);
         c.scale(size, size);
-        c.drawText(batteryText, 0, -(numeral.ascent()+numeral.descent())/2, numeral);
+        c.drawText(batteryText, 0, -textBounds.exactCenterY(), numeral);
         c.restoreToCount(save);
     }
 
@@ -617,9 +730,9 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
         if (!options.has(STACK) || item.glyph == null || item.glyph.level < 0
                 || !usable(item.signal) || item.signal.getAlpha() < 1f) return false;
         View signal = item.signal;
-        signal.getLocationInWindow(pos);
-        float x = pos[0] - origin[0] - item.x;
-        float y = pos[1] - origin[1] - item.y - item.h / 2f;
+        if (!Item.offset(signal, host, point)) return false;
+        float x = point[0] - item.x;
+        float y = point[1] - item.y - item.h / 2f;
         int w = signal.getWidth(), h = signal.getHeight();
         if (x < 0 || x + w > item.w || w < 12 * dp || h < 10 * dp) return false;
         if (signal != item.view) {
@@ -629,7 +742,7 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
             c.restoreToCount(save);
         }
         SignalGlyph.wifi(c, signalPaint, wifiPoint, x + w / 2f, y + h / 2f,
-                Math.min(17f * dp, Math.min(w, h * 1.3f)), item.glyph.level, item.glyph.ink(tint(Rules.WIFI), color));
+                Math.min(17f * dp, Math.min(w, h * 1.3f)), item.glyph.level, signalColor(item.glyph,tint(Rules.WIFI)));
         return true;
     }
 
@@ -676,9 +789,17 @@ final class BarRenderer extends Drawable implements View.OnAttachStateChangeList
                 int save = c.save();
                 try {
                     c.translate(p.x, p.center);
-                    float scale = compact ? (p.left ? leftScale : rightScale) * p.zoom : 1;
+                    float scale = compact ? (p.left ? leftScale : rightScale) * p.zoom
+                            : p.type == SIGNALS ? 1 : Math.min(1, p.item.w / p.width);
+                    if (p.type == RING || p.type == RATE || p.type == SIGNALS || p.type == WIRELESS) {
+                        float height = p.type == RATE ? (2.25f * digits.getTextSize() + Math.max(0,p.tune.get(GAP))*.1f*dp)
+                                : p.type == SIGNALS ? Math.max(20*dp, 15.4f*dp + badge.getTextSize()) : 20*dp;
+                        scale = Math.min(scale, host.getHeight()/height);
+                        float half = height * scale / 2;
+                        c.translate(0, Math.max(half,Math.min(host.getHeight()-half,p.center))-p.center);
+                    }
                     c.scale(scale, scale);
-                    float opacity = p.item == null ? 1 : p.item.alpha;
+                    float opacity = p.fadeWith != null ? p.fadeWith.alpha : p.item == null ? 1 : p.item.alpha;
                     boolean styled = p.type != RATE && p.type != RING;
                     if (styled && p.tune.get(LOOK) == 1) opacity *= .6f;
                     if (opacity < 1) c.saveLayerAlpha(0, -p.center / scale, p.width,

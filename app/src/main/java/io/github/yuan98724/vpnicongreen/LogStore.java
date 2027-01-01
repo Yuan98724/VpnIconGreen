@@ -87,7 +87,7 @@ final class LogStore {
         BarOptions bar = SettingsProvider.options(c);
         Rules colors = SettingsProvider.local(c);
         StringBuilder text = new StringBuilder("VpnIconGreen · 模块诊断\n");
-        text.append("版本 2.1-os4.4 (204)\n")
+        text.append("版本 2.1-os4.5 (205)\n")
                 .append("导出时间 ").append(stamp.format(new Date(now))).append('\n')
                 .append("设备 ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" · Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")

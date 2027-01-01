@@ -58,7 +58,7 @@
     <string name="icon_clear">全部还原</string>
     <string name="slot_found">系统识别</string>
     <string name="swap">交换上下行</string>
-    <string name="sample_tap">点按切换预览网络</string>
+    <string name="sample_tap">点按切换 Wi-Fi 和热点预览</string>
     <string name="access">模块接入</string>
     <string name="waiting">尚未收到系统界面上报。请检查模块作用域并重启手机。</string>
     <string name="seen">曾识别到的系统图标</string>

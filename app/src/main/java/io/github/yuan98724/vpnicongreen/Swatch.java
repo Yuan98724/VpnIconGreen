@@ -27,6 +27,12 @@ final class Swatch extends View {
         p.setColor(color);
         p.setStyle(Paint.Style.FILL);
         canvas.drawCircle(0, 0, isPressed() ? 14 : 16, p);
+        if (color == 0xffffffff || color == 0xff000000) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(0x887e858e);
+            p.setStrokeWidth(1);
+            canvas.drawCircle(0,0,isPressed()?14:16,p);
+        }
         if (isSelected()) {
             p.setColor(ring);
             p.setStrokeWidth(2);

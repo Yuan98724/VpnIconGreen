@@ -36,6 +36,12 @@ final class BarDeviceCheck {
     private static final int TX = 0xffec176e, RX = 0xff237adc;
     private static final int STOCK_CELL = 0xff52629d;
     private Rect unchanged;
+    private static final int HOT=0xffffaa66, NUMBER=0xff72edfe, OUTLINE=0xffaa77ee;
+    private View hotspot, rate;
+    private LinearLayout incoming;
+    private TextView date;
+    private int[] pixels;
+    private int restRight;
     private ImageView nativeBattery;
     private TextView clock;
 
@@ -210,6 +216,93 @@ final class BarDeviceCheck {
                 options = DEFAULT;
                 break;
             case 17:
+                tracker.battery(100,false);
+                clock.setVisibility(View.GONE);
+                hotspot=icon(R.id.hotspot,HOT);
+                tray.addView(hotspot,1,new LinearLayout.LayoutParams(dp(12),dp(14)));
+                options=DEFAULT.pin("network_speed",RIGHT)
+                        .tune("network_speed",Tune.BASE.with(Tune.UP,TX).with(Tune.DOWN,RX))
+                        .tune("battery",Tune.BASE.with(Tune.FAMILY,3).with(Tune.NUMBER_COLOR,NUMBER)
+                                .with(Tune.STROKE,56).with(Tune.RING_COLOR,OUTLINE).with(Tune.FONT,150));
+                changeHost(R.id.control_center_header,130);
+                break;
+            case 18:
+            case 19:
+            case 20:
+                // The root moves, scales and grows past the old 350 dp cutoff.
+                tracker.expansion((step-17)*.25f);
+                bar.setScaleX(step==20 ? 1f : .92f);
+                bar.setPivotX(0);
+                bar.setTranslationY(dp(step==19 ? -26 : 8));
+                bar.getLayoutParams().height=dp(step==19 ? 365 : 130);
+                bar.requestLayout();
+                break;
+            case 21:
+                tracker.expansion(1f);
+                bar.setTranslationY(0);
+                tracker.battery(23,true);
+                options=DEFAULT.pin("network_speed",RIGHT);
+                break;
+            case 22:
+                tracker.expansion(.4f);
+                changeHost(R.id.keyguard_status_bar,52);
+                break;
+            case 23:
+                tracker.expansion(0f);
+                tracker.battery(65,false);
+                rate=icon(R.id.network_speed,Color.MAGENTA);
+                tray.addView(rate,0,new LinearLayout.LayoutParams(dp(35),dp(16)));
+                extra=icon(R.id.bluetooth,Color.YELLOW);
+                tray.addView(extra,2,new LinearLayout.LayoutParams(dp(100),dp(16)));
+                options=DEFAULT.pin("network_speed",RIGHT).pin("bluetooth",RIGHT).pin("hotspot",RIGHT)
+                    .pin("wifi",RIGHT).pin("mobile",RIGHT).pin("vpn",RIGHT).pin("battery",RIGHT);
+                break;
+            case 24:
+                tray.removeView(extra);
+                tray.removeView(rate);
+                changeHost(R.id.control_center_header,100);
+                options=DEFAULT.pin("network_speed",RIGHT).tune("hotspot",Tune.BASE.with(Tune.ORDER,1))
+                    .tune("network_speed",Tune.BASE.with(Tune.UP,TX).with(Tune.DOWN,RX));
+                break;
+            case 25:
+                tracker.battery(87,false);
+                date = text(R.id.date_view,"日期",0xff1b232c);
+                bar.addView(date, new FrameLayout.LayoutParams(dp(46),dp(22),Gravity.TOP));
+                bar.setBackgroundColor(Color.WHITE);
+                break;
+            case 26:
+                date.setTextColor(Color.WHITE);
+                bar.setBackgroundColor(Color.BLACK);
+                tracker.battery(100,false);
+                options=options.tune("battery",Tune.BASE.with(Tune.STROKE,70)
+                    .with(Tune.NUMBER_COLOR,NUMBER).with(Tune.RING_COLOR,OUTLINE).with(Tune.FAMILY,2));
+                break;
+            case 27:
+                incoming=row(R.id.system_icons);
+                for (int color : new int[]{SIM_A,SIM_B}) {
+                    LinearLayout sim=row(R.id.mobile_combo);
+                    ImageView radio=icon(R.id.mobile_signal,color);
+                    radio.setTag(R.drawable.stat_sys_signal_4);
+                    sim.addView(radio,dp(17),dp(14));
+                    incoming.addView(sim);
+                }
+                incoming.addView(icon(R.id.battery,STOCK_CELL),dp(20),dp(14));
+                incoming.setAlpha(.4f);
+                bar.addView(incoming,new FrameLayout.LayoutParams(-2,dp(28),Gravity.RIGHT|Gravity.CENTER_VERTICAL));
+                tracker.expansion(.65f);
+                break;
+            case 28:
+                tracker.expansion(.85f);
+                incoming.setAlpha(1);
+                tray.setAlpha(.3f);
+                break;
+            case 29:
+                tray.setAlpha(1);
+                bar.removeView(incoming);
+                bar.removeView(date);
+                tray.removeView(hotspot);
+                changeHost(R.id.status_bar_contents,42);
+                clock.setVisibility(View.VISIBLE);
                 tracker.battery(80,false);
                 options = SAFE;
                 break;
@@ -239,7 +332,7 @@ final class BarDeviceCheck {
         Rect r = new Rect();
         for (int y = 0; y < bar.getHeight(); y++) {
             for (int x = 0; x < bar.getWidth(); x++) {
-                if (b.getPixel(x + posX, y + posY) == color) r.union(x, y, x + 1, y + 1);
+                if (pixels[y * bar.getWidth()+x] == color) r.union(x, y, x + 1, y + 1);
             }
         }
         return r;
@@ -285,12 +378,14 @@ final class BarDeviceCheck {
         int[] pos = new int[2];
         bar.getLocationInWindow(pos);
         posX = pos[0]; posY = pos[1];
+        pixels = new int[bar.getWidth()*bar.getHeight()];
+        bitmap.getPixels(pixels,0,bar.getWidth(),posX,posY,bar.getWidth(),bar.getHeight());
         Rect a = bounds(bitmap, SIM_A), b = bounds(bitmap, SIM_B), w = bounds(bitmap, WIFI);
         Rect key = bounds(bitmap, KEY), n = bounds(bitmap, NOTICE), mark = bounds(bitmap, EXTRA);
         Rect tag = bounds(bitmap, BADGE), gen = bounds(bitmap, GENERATION);
         int center = bar.getWidth() / 2;
         require(observed.contains("notification_1") && observed.contains("mobile"), "discovery " + observed);
-        require(!key.isEmpty() && key.width() <= dp(14), "duplicate or missing VPN key");
+        if (step!=28) require(!key.isEmpty() && key.width() <= dp(14), "duplicate or missing VPN key");
         require(!n.isEmpty() && n.width() <= dp(14), "notification");
         if (step <= 2 || step == 4) {
             require(!a.isEmpty() && !b.isEmpty() && Math.abs(a.left - b.left) < 3, "stack " + a + " " + b);
@@ -356,6 +451,29 @@ final class BarDeviceCheck {
                     && !bounds(bitmap,VPN).isEmpty(), "control center VPN");
         } else if (step == 16) {
             require(!bounds(bitmap,STOCK_CELL).isEmpty(), "unknown battery fallback");
+        } else if (step<=28) {
+            require(bounds(bitmap,STOCK_CELL).isEmpty() && nativeBattery.getClipBounds()!=null
+                    && nativeBattery.getClipBounds().isEmpty(), "no rectangular battery in motion");
+            require(!b.isEmpty() && !a.isEmpty() && a.bottom<b.top && Math.abs(a.left-b.left)<dp(2),
+                    "no side-by-side SIM flash " + a+" "+b);
+            if (step<=20 || step>=26) {
+                Rect ring = bounds(bitmap,OUTLINE), digit = bounds(bitmap,NUMBER);
+                require(!ring.isEmpty() && !digit.isEmpty() && ring.contains(digit), "font/color/width " + ring + " "+digit);
+                if (step==17) restRight=ring.right;
+                if (step==20) require(Math.abs(restRight-ring.right)<=1, "settled x drift");
+                if (step<21) require(bounds(bitmap,HOT).right<bounds(bitmap,TX).left && bounds(bitmap,RX).right<a.left,
+                        "hotspot then rates then mobile " + bounds(bitmap,HOT)+" "+bounds(bitmap,TX)+" "+a);
+            } else if (step==21 || step==22) {
+                Rect ring=bounds(bitmap,0xff20bd7c);
+                require(!ring.isEmpty() && bounds(bitmap,Color.WHITE).right>=ring.centerX(),
+                        "white charging digits in dark header");
+            } else if (step==23) {
+                require(bounds(bitmap,Color.MAGENTA).isEmpty() && rate.getClipBounds()!=null,"crowded rate");
+            } else if (step==24) {
+                require(bounds(bitmap,TX).right<bounds(bitmap,HOT).left, "manual order overrides default");
+            } else if (step==25) {
+                require(bounds(bitmap,0xff1b232c).right>bar.getWidth()-dp(10), "follow header foreground");
+            }
         } else {
             require(a.right <= b.left && !a.isEmpty() && !b.isEmpty(), "stock signal");
             require(first.getClipBounds() == null && second.getClipBounds() == null
@@ -364,7 +482,7 @@ final class BarDeviceCheck {
             bar.postDelayed(() -> {
                 ((ViewGroup)bar.getParent()).removeView(bar);
                 require(first.getClipBounds() == null && tracker.size() == 0, "detach");
-                Log.i("VpnIconGreenTest", "PASS 18 status bar frames, ring 1/83/100/charging, colors, offsets, keyguard, control center, four bars + dots, weak, no service, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
+                Log.i("VpnIconGreenTest", "PASS 30 status bar frames, overlapping trays, shade animation, dark header, hotspot, ring stroke/font/color, ring 1/83/100/charging, colors, offsets, keyguard, control center, four bars + dots, weak, no service, crowded layout, swap, split 5G-A, Wi-Fi digit, VPN, slots, clock, speed, single SIM, restore");
                 context.finish();
             }, 150);
             return;

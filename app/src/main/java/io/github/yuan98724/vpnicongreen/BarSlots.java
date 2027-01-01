@@ -58,9 +58,24 @@ final class BarSlots {
             catch (Exception unavailable) { return -1; }
         }
 
-        boolean locate(ViewGroup host, int[] origin, int[] pos) {
-            view.getLocationInWindow(pos);
-            int l = pos[0] - origin[0], t = pos[1] - origin[1];
+        // Use host-local coordinates. Window coordinates already include the shade's
+        // zoom and would scale/translate the overlay twice during a pull gesture.
+        static boolean offset(View view, ViewGroup host, float[] point) {
+            point[0] = point[1] = 0;
+            for (View child=view; child!=host; ) {
+                if (!(child.getParent() instanceof View)) return false;
+                View parent = (View) child.getParent();
+                if (!child.getMatrix().isIdentity()) child.getMatrix().mapPoints(point);
+                point[0] += child.getLeft() - parent.getScrollX();
+                point[1] += child.getTop() - parent.getScrollY();
+                child = parent;
+            }
+            return true;
+        }
+
+        boolean locate(ViewGroup host, float[] point) {
+            boolean attached = offset(view, host, point);
+            int l = Math.round(point[0]), t = Math.round(point[1]);
             View p = view;
             float opacity = 1;
             while (p != host) {
@@ -70,7 +85,7 @@ final class BarSlots {
                 p = (View) p.getParent();
             }
             int width = view.getWidth(), height = view.getHeight();
-            boolean visible = opacity > .02f && width > 1 && height > 0
+            boolean visible = attached && opacity > 0f && width > 1 && height > 0
                     && l < host.getWidth() && l + width > 0 && t < host.getHeight() && t + height > 0;
             boolean changed = visible != showing || l != x || t != y || width != w || height != h || opacity != alpha;
             x = l; y = t; w = width; h = height; alpha = opacity; showing = visible;
@@ -187,9 +202,17 @@ final class BarSlots {
     }
 
     private int context;
+    TextView foregroundHint;
+    // Read only a system label's color. The visible text never leaves SystemUI.
+    private static boolean reference(String id) {
+        return id.equals("date") || id.equals("date_view") || id.equals("carrier_text")
+                || id.equals("keyguard_carrier_text") || id.equals("clock")
+                || id.equals("header_date") || id.equals("control_center_date");
+    }
 
     void inspect(ViewGroup host, int context) {
         this.context = context;
+        foregroundHint = null;
         items.clear(); names.clear(); parts.clear(); notifications = 0;
         for (int i = 0; i < host.getChildCount(); i++) walk(host.getChildAt(i), context == 4, false, 0);
     }
@@ -198,6 +221,8 @@ final class BarSlots {
         if (depth > 18) return;
         String name = id(v);
         String cls = v.getClass().getSimpleName();
+        if (context != 1 && v instanceof TextView && reference(name) && v.getVisibility()==View.VISIBLE)
+            foregroundHint = (TextView)v;
         if (context != 1 && (name.contains("qs_tile") || name.contains("brightness")
                 || name.contains("media_player") || name.contains("carrier_group")
                 || name.contains("notification_stack") || name.contains("notification_icon_area")

@@ -34,8 +34,30 @@ public final class MainHook implements IXposedHookLoadPackage {
         }
     }
 
+    private void observeShade(ClassLoader loader) {
+        try {
+            Class<?> callback = XposedHelpers.findClassIfExists(
+                    "com.android.systemui.controlcenter.shade.ControlCenterHeaderExpandController$controlCenterCallback$1",
+                    loader);
+            if (callback == null) return;
+            XposedHelpers.findAndHookMethod(callback,"onExpansionChanged",float.class,new XC_MethodHook() {
+                private boolean seen;
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (Looper.myLooper() != Looper.getMainLooper()) return;
+                    try {
+                        if (!seen) { Diagnostics.event("shade=expansion"); seen = true; }
+                        icons.expansion((Float)param.args[0]);
+                    } catch (Throwable ignored) { Diagnostics.error("shade",ignored); }
+                }
+            });
+        } catch (Throwable ignored) {
+            // Optional vendor callback. Independent per-view tracking remains enabled.
+        }
+    }
+
     @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam pkg) {
         if (!SYSTEM_UI.equals(pkg.packageName) || !SYSTEM_UI.equals(pkg.processName)) return;
+        observeShade(pkg.classLoader);
         try {
             XposedHelpers.findAndHookMethod(Instrumentation.class, "callApplicationOnCreate",
                     Application.class, new XC_MethodHook() {

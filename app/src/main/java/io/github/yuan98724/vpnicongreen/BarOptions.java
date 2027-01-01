@@ -25,9 +25,10 @@ final class BarOptions {
 
     static final class Tune {
         static final int X=0, Y=1, SIZE=2, FONT=3, WEIGHT=4, LOOK=5, ORDER=6, UP=7, DOWN=8, GAP=9;
-        private static final int[] MIN = {-160,-16,50,55,3,0,-50,0,0,-15};
-        private static final int[] MAX = {160,16,180,165,9,2,50,0,0,35};
-        static final Tune BASE = new Tune(new int[]{0,0,100,100,5,0,0,0,0,0});
+        static final int STROKE=10, FAMILY=11, NUMBER_COLOR=12, RING_COLOR=13;
+        private static final int[] MIN = {-160,-16,50,55,3,0,-50,0,0,-15,16,0,0,0};
+        private static final int[] MAX = {160,16,180,165,9,2,50,0,0,35,70,3,0,0};
+        static final Tune BASE = new Tune(new int[]{0,0,100,100,5,0,0,0,0,0,38,0,0,0});
         private final int[] values;
         private Tune(int[] fields) { values = fields; }
         int get(int i) { return values[i]; }
@@ -35,14 +36,14 @@ final class BarOptions {
         float font() { return get(FONT) / 100f; }
         Tune with(int index, int value) {
             int[] next = values.clone();
-            next[index] = index == UP || index == DOWN ? (value == 0 ? 0 : 0xff000000 | value)
+            next[index] = index == UP || index == DOWN || index == NUMBER_COLOR || index == RING_COLOR ? (value == 0 ? 0 : 0xff000000 | value)
                     : Math.max(MIN[index], Math.min(MAX[index], value));
             return new Tune(next);
         }
         boolean standard() { return java.util.Arrays.equals(values, BASE.values); }
         static Tune parse(String raw) {
             String[] input = raw.split(",", -1);
-            if (input.length != MIN.length) return BASE;
+            if (input.length != 10 && input.length != MIN.length) return BASE;
             Tune t = BASE;
             try {
                 for (int i=0; i<input.length; i++) t = t.with(i, Integer.parseInt(input[i]));
@@ -86,7 +87,11 @@ final class BarOptions {
                 if (sep < 1 || parsed.size() >= 256) continue;
                 String key = row.substring(0, sep);
                 if (!validSlot(key)) continue;
-                Tune value = Tune.parse(row.substring(sep + 1));
+                String payload = row.substring(sep + 1);
+                Tune value = Tune.parse(payload);
+                // Pre-205 batteries used the generic appearance selector for three ring widths.
+                if (key.equals("battery") && value.get(Tune.LOOK) != 0 && payload.split(",",-1).length == 10)
+                    value = value.with(Tune.STROKE, value.get(Tune.LOOK) == 1 ? 25 : 49).with(Tune.LOOK,0);
                 if (!value.standard()) parsed.put(key, value);
             }
         }
