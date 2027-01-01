@@ -1,8 +1,8 @@
 # 状态栏助手 · VpnIconGreen 2.1-os4.5
 
-为 Redmi K90 Pro Max 和 HyperOS 4 准备的本地实测版。版本码 205，沿用项目原签名，可覆盖 2.0、2.1-os4.2、2.1-os4.3 和 2.1-os4.4。界面固定为简体中文。请先停用 SimStack 和其他模块中修改同一位置的功能，打开应用，再到 LSPosed 中仅勾选系统界面并重启。
+为 Redmi K90 Pro Max 和 HyperOS 4 准备的公开预发布版。版本码 205，沿用项目原签名，可覆盖 2.0、2.1-os4.2、2.1-os4.3 和 2.1-os4.4。界面固定为简体中文。请先停用 SimStack 和其他模块中修改同一位置的功能，打开应用，再到 LSPosed 中仅勾选系统界面并重启。
 
-[安装、日志反馈和真机测试](docs/OS4.md) · [构建与复测](docs/BUILD.md) · [旧版 2.0](https://github.com/Yuan98724/VpnIconGreen/releases/tag/v2.0)
+[下载 2.1-os4.5](https://github.com/Yuan98724/VpnIconGreen/releases/tag/v2.1-os4.5) · [LSPosed 模块页](https://modules.lsposed.org/module/io.github.yuan98724.vpnicongreen/) · [安装、日志反馈和真机测试](docs/OS4.md) · [构建与复测](docs/BUILD.md) · [旧版 2.0](https://github.com/Yuan98724/VpnIconGreen/releases/tag/v2.0)
 
 <p>
   <img src="docs/light.png" width="31%" alt="双排信号、双排网速和时间设置">
@@ -32,16 +32,21 @@
 - 双排网速默认 7.5 dp。可调字号、字重、行距、方向符号与收发颜色。跟随系统颜色时可自动适应前景。
 - 在「图标位置」点名称，拖动滑杆调整顺序、横纵偏移、图标大小和文字大小。图形可独立选择样式，纯图形没有文字，字号和字重只会应用到能分离的文本。系统隐私点和特殊区域不参与。系统触摸区域保持不变。
 
+<p>
+  <img src="docs/battery.png" width="32%" alt="圆环线宽和数字字体设置">
+  <img src="docs/picker.png" width="32%" alt="选色盘、亮度与十六进制颜色">
+</p>
+
 ## 日志
 
 在布局页底部点“导出日志”，选择最近 10 分钟、最近 1 小时或全部保留记录。Android 10 及以上写入系统 Download 目录，旧版 Android 使用系统保存文件窗口。文件可能包含 VPN 开关时间。没有联网、读取全部日志或全盘存储权限。导出到本地后由用户自行决定是否分享。
 
 ## 测试状态
 
-已通过 336 项规则检查和 Android 15 模拟器上的测试窗口检查，包含两个主题的渲染、换位、标签着色、日志和覆盖安装。尚未连接加载 LSPosed 的 K90 Pro Max 验证。原 2.0 预发布版的公开仓库不受本地分支影响。
+已通过 336 项规则检查和 Android 15 模拟器上的测试窗口检查，包含两个主题的渲染、换位、标签着色、日志和覆盖安装。尚未连接加载 LSPosed 的 K90 Pro Max 验证。1.0 和 2.0 仍可从历史版本下载。
 
 ## English
 
-A local OS4 test build. Disable conflicting tweaks and enable only System UI in LSPosed. A real LSPosed device is still needed to confirm vendor behavior. The editor uses sample icons. Diagnostic reports include device and OS metadata, settings, icon resource names and module events such as VPN transitions. Export is local and manual. See [build instructions](docs/BUILD.md).
+An OS4 pre-release for testing. Disable conflicting tweaks and enable only System UI in LSPosed. A real LSPosed device is still needed to confirm vendor behavior. The editor uses sample icons. Diagnostic reports include device and OS metadata, settings, icon resource names and module events such as VPN transitions. Export is local and manual. See [build instructions](docs/BUILD.md).
 
 [GPL-3.0](LICENSE) · QQ 交流群 1061703784 · QQ 758757830

@@ -18,7 +18,7 @@ export VPNICON_ALIAS=vpnicon
 ./gradlew assembleRelease
 ```
 
-The signed output is `build/release/VpnIconGreen-2.1-os4-release.apk`. The local OS4 test APK is named `VpnIconGreen-2.1-os4.5.apk`. A locally signed build cannot update a package signed with a different key.
+The signed output is `build/release/VpnIconGreen-2.1-os4-release.apk`. The published OS4 test APK is named `VpnIconGreen-2.1-os4.5.apk`. A locally signed build cannot update a package signed with a different key.
 
 ## Emulator tests
 
